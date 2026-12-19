@@ -53,7 +53,7 @@ pub fn render_shell_html(initial_snapshot: &UiStateSnapshot) -> Result<String, U
 
 #[cfg(test)]
 mod tests {
-    use rustomium_core::{TabLayout, ThemeMode, WorkspaceId};
+    use rustomium_core::{TabId, TabLayout, ThemeMode, WorkspaceId};
     use rustomium_tabs::Workspace;
 
     use super::{
@@ -62,9 +62,19 @@ mod tests {
     };
     use crate::error::UiError;
     use crate::ipc::{
-        OmniboxSuggestion, PasswordSummary, ShieldSummary, SidePanel, SuggestionSource,
+        OmniboxSuggestion, PasswordSummary, ShieldSummary, SidePanel, SuggestionSource, TabSummary,
         UiStateSnapshot,
     };
+
+    fn shell_function_slice(name: &str) -> &'static str {
+        let marker = format!("  function {name}(");
+        let start = CHROME_SHELL_HTML
+            .find(&marker)
+            .unwrap_or_else(|| panic!("missing shell function: {name}"));
+        let rest = &CHROME_SHELL_HTML[start + marker.len()..];
+        let end = rest.find("\n  function ").unwrap_or(rest.len());
+        &CHROME_SHELL_HTML[start..start + marker.len() + end]
+    }
 
     fn base_snapshot() -> UiStateSnapshot {
         let workspace_id = WorkspaceId::new();
@@ -797,5 +807,121 @@ mod tests {
                 .contains("function chooseSuggestion(suggestion) {\n    dismissOmniboxOverlays();")
         );
         assert!(CHROME_SHELL_HTML.contains("dismissOmniboxOverlays();\n      if (!value) return;"));
+    }
+
+    #[test]
+    fn shell_renders_tab_favicon_images_with_letter_fallback() {
+        for snippet in [
+            "function tabFavicon(tab, title)",
+            "typeof tab.favicon_url === 'string'",
+            "class: 'tab-favicon-img'",
+            "alt: ''",
+            "onerror: function ()",
+            "img.setAttribute('src', faviconUrl)",
+            "badge.textContent = glyph",
+            "tabFavicon(tab, title)",
+            ".tab-favicon-img",
+            "width: 16px; height: 16px; border-radius: 3px; object-fit: contain",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing favicon rendering piece: {snippet}"
+            );
+        }
+        let strip = shell_function_slice("renderTabstrip");
+        assert!(strip.contains("tabFavicon(tab, title)"));
+    }
+
+    #[test]
+    fn shell_syncs_overlay_state_for_modal_guarantee_bar() {
+        for snippet in [
+            "function syncOverlayState()",
+            "document.querySelector('#palette.open')",
+            "document.querySelector('#workspace-modal.open')",
+            "document.querySelector('#chrome-menu.open')",
+            "document.querySelector('#omnibox-suggestions.open')",
+            "type: 'run_command_palette'",
+            "command_id: open ? '__rustomium_modal_open' : '__rustomium_modal_close'",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing overlay sync piece: {snippet}"
+            );
+        }
+        assert!(
+            shell_function_slice("syncOverlayState")
+                .contains("window.ipc.postMessage(JSON.stringify(command))")
+        );
+        for function in [
+            "renderSuggestions",
+            "dismissOmniboxOverlays",
+            "openPalette",
+            "closePalette",
+            "setChromeMenu",
+            "openWorkspaceModal",
+            "closeWorkspaceModal",
+        ] {
+            assert!(
+                shell_function_slice(function).contains("syncOverlayState();"),
+                "{function} must call syncOverlayState()"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_zoom_controls_reset_from_omnibox_pill_and_keyboard() {
+        for snippet in [
+            "key === '=' || key === '+'",
+            "key === '-'",
+            "key === '0'",
+            "post({ type: 'zoom_reset' })",
+            "post({ type: 'zoom_in' })",
+            "post({ type: 'zoom_out' })",
+            "type: 'set_zoom'",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing zoom control wiring: {snippet}"
+            );
+        }
+        let badge_start = CHROME_SHELL_HTML
+            .find("ui.zoomBadge.addEventListener('click'")
+            .expect("zoom badge click handler exists");
+        let badge_rest = &CHROME_SHELL_HTML[badge_start..];
+        let badge_end = badge_rest
+            .find("ui.btnReader")
+            .expect("reader button follows zoom badge handler");
+        let badge_handler = &badge_rest[..badge_end];
+        assert!(badge_handler.contains("post({ type: 'zoom_reset' })"));
+        assert!(!badge_handler.contains("toggleChromeMenu"));
+        let settings = shell_function_slice("buildSettingsPanel");
+        assert!(settings.contains("id: 'zoom-range'"));
+        assert!(settings.contains("post({ type: 'set_zoom', level: level })"));
+        let menu = shell_function_slice("handleMenuAction");
+        assert!(menu.contains("action === 'zoom_in'"));
+        assert!(menu.contains("action === 'zoom_out'"));
+        assert!(menu.contains("action === 'zoom_reset'"));
+    }
+
+    #[test]
+    fn rendered_shell_injects_tab_favicon_url() {
+        let snapshot = UiStateSnapshot {
+            tabs: vec![TabSummary {
+                id: TabId::new(),
+                workspace_id: WorkspaceId::new(),
+                title: "Example".to_owned(),
+                url: "https://example.com".to_owned(),
+                favicon_url: Some("https://example.com/favicon.ico".to_owned()),
+                pinned: false,
+                muted: false,
+                audible: false,
+                incognito: false,
+                suspended: false,
+                active: true,
+            }],
+            ..base_snapshot()
+        };
+        let html = render_shell_html(&snapshot).expect("shell renders");
+        assert!(html.contains(r#""favicon_url":"https://example.com/favicon.ico""#));
     }
 }
