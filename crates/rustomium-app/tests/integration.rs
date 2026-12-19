@@ -991,6 +991,65 @@ fn set_tab_audible_reflects_in_snapshot() {
 }
 
 #[test]
+fn favicon_defaults_to_site_icon_and_sync_tab_favicon_updates_snapshot() {
+    let mut controller = fresh_controller_with_home();
+    let initial = controller.snapshot();
+    assert_eq!(initial.tabs[0].favicon_url, None);
+
+    let snap = navigate(&mut controller, "https://example.com/page");
+    let tab_id = snap
+        .tabs
+        .iter()
+        .find(|tab| tab.active)
+        .expect("active tab")
+        .id;
+    assert_eq!(
+        snap.tabs
+            .iter()
+            .find(|tab| tab.id == tab_id)
+            .expect("tab exists")
+            .favicon_url
+            .as_deref(),
+        Some("https://example.com/favicon.ico")
+    );
+
+    controller.sync_tab_favicon(tab_id, "https://example.com/static/icon.png".to_owned());
+    let snap = controller.snapshot();
+    assert_eq!(
+        snap.tabs
+            .iter()
+            .find(|tab| tab.id == tab_id)
+            .expect("tab exists")
+            .favicon_url
+            .as_deref(),
+        Some("https://example.com/static/icon.png")
+    );
+
+    controller.sync_tab_favicon(tab_id, "   ".to_owned());
+    let snap = controller.snapshot();
+    assert_eq!(
+        snap.tabs
+            .iter()
+            .find(|tab| tab.id == tab_id)
+            .expect("tab exists")
+            .favicon_url
+            .as_deref(),
+        Some("https://example.com/static/icon.png")
+    );
+
+    let snap = navigate(&mut controller, "https://other.example/");
+    assert_eq!(
+        snap.tabs
+            .iter()
+            .find(|tab| tab.active)
+            .expect("active tab")
+            .favicon_url
+            .as_deref(),
+        Some("https://other.example/favicon.ico")
+    );
+}
+
+#[test]
 fn open_url_in_new_tab_activates_and_records_history() {
     let mut controller = fresh_controller_with_home();
     let tab_id = controller

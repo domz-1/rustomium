@@ -59,6 +59,12 @@ const SIDEBAR_WIDTH_WIDE: f64 = 256.0;
 const SIDEBAR_WIDTH_MEDIUM: f64 = 216.0;
 const SIDEBAR_WIDTH_NARROW: f64 = 172.0;
 
+/// Minimum zoom level applied to native content webviews (25%).
+const MIN_GUI_ZOOM_LEVEL: f64 = 0.25;
+
+/// Maximum zoom level applied to native content webviews (300%).
+const MAX_GUI_ZOOM_LEVEL: f64 = 3.0;
+
 /// Script injected into the shell that notifies Rust when modal overlays open.
 const MODAL_OBSERVER_SCRIPT: &str = r"
 (function () {
@@ -109,7 +115,7 @@ const MODAL_OBSERVER_SCRIPT: &str = r"
 ";
 
 /// Script injected into every child content `WebView` to forward browser shortcuts.
-const CONTENT_SHORTCUTS_SCRIPT: &str = r"
+const CONTENT_SHORTCUTS_SCRIPT: &str = r#"
 (function () {
   function send(command) {
     if (window.ipc && typeof window.ipc.postMessage === 'function') {
@@ -189,8 +195,22 @@ const CONTENT_SHORTCUTS_SCRIPT: &str = r"
   }
   document.addEventListener('pause', stopAudio, true);
   document.addEventListener('ended', stopAudio, true);
+
+  function notifyFavicon() {
+    try {
+      var link = document.querySelector('link[rel~="icon"]');
+      var href = link && (link.href || link.getAttribute('href'));
+      if (!href && location.origin && location.origin !== 'null') {
+        href = location.origin + '/favicon.ico';
+      }
+      if (!href) return;
+      send({ type: 'run_command_palette', command_id: '__rustomium_favicon:' + href });
+    } catch (error) {}
+  }
+  window.addEventListener('DOMContentLoaded', notifyFavicon);
+  window.addEventListener('load', notifyFavicon);
 })();
-";
+"#;
 
 /// Opens the shell command palette, reusing the shell's own Ctrl+K handler.
 const OPEN_PALETTE_SCRIPT: &str = r"
@@ -428,17 +448,53 @@ impl WebViewSurface {
         }
     }
 
-    fn resize(&self, metrics: WindowMetrics) {
+    fn allocated_metrics(&self) -> Option<WindowMetrics> {
         #[cfg(target_os = "linux")]
         {
             use gtk::prelude::WidgetExt;
 
-            self.fixed
-                .set_size_request(gtk_dimension(metrics.width), gtk_dimension(metrics.height));
+            let width = self.fixed.allocated_width();
+            let height = self.fixed.allocated_height();
+            if width > 1 && height > 1 {
+                return Some(WindowMetrics {
+                    width: f64::from(width),
+                    height: f64::from(height),
+                });
+            }
+            None
         }
         #[cfg(not(target_os = "linux"))]
         {
-            let _ = metrics;
+            None
+        }
+    }
+
+    fn connect_resize(&self, state: &Rc<GuiState>) {
+        #[cfg(target_os = "linux")]
+        {
+            use gtk::prelude::WidgetExt;
+
+            let weak_state = Rc::downgrade(state);
+            self.fixed.connect_size_allocate(move |_, allocation| {
+                let Some(state) = weak_state.upgrade() else {
+                    return;
+                };
+                let width = f64::from(allocation.width());
+                let height = f64::from(allocation.height());
+                if width <= 1.0 || height <= 1.0 {
+                    return;
+                }
+                let current = state.metrics.get();
+                if (current.width - width).abs() < 0.5 && (current.height - height).abs() < 0.5 {
+                    return;
+                }
+                state.metrics.set(WindowMetrics { width, height });
+                state.sync();
+            });
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = state;
         }
     }
 
@@ -494,9 +550,19 @@ impl GuiState {
         }
     }
 
-    fn handle_ipc(self: &Rc<Self>, raw_json: &str) {
+    fn handle_ipc(self: &Rc<Self>, raw_json: &str, source_tab: Option<TabId>) {
         let parsed = parse_command(raw_json);
         if let Ok(UiCommand::RunCommandPalette { command_id }) = &parsed {
+            if let Some(favicon_url) = command_id.strip_prefix("__rustomium_favicon:") {
+                let tab_id = source_tab.or_else(|| self.controller.borrow().active_tab_id());
+                if let Some(tab_id) = tab_id {
+                    self.controller
+                        .borrow_mut()
+                        .sync_tab_favicon(tab_id, favicon_url.to_owned());
+                    self.render_shell_state();
+                }
+                return;
+            }
             match command_id.as_str() {
                 "__rustomium_modal_open" => {
                     self.modal_open.set(true);
@@ -621,7 +687,6 @@ impl GuiState {
         let snapshot = self.controller.borrow().snapshot();
         let metrics = self.metrics.get();
 
-        self.surface.resize(metrics);
         if let Some(shell) = self.shell.borrow().as_ref()
             && let Err(error) = shell.set_bounds(full_window_rect(metrics))
         {
@@ -662,6 +727,8 @@ impl GuiState {
             }
         }
 
+        let active_tab_id = Self::active_tab_id(&snapshot);
+        let mut created_active = false;
         let mut content = self.content.borrow_mut();
         content.retain(|tab_id, _| live_urls.contains_key(tab_id));
 
@@ -683,21 +750,26 @@ impl GuiState {
                     if let Err(error) = webview.set_visible(true) {
                         tracing::warn!(%error, "failed to show content webview");
                     }
-                    if let Err(error) = webview.zoom(snapshot.zoom_level) {
-                        tracing::warn!(%error, "failed to apply zoom to content webview");
-                    }
+                    Self::apply_zoom_to_webview(webview, snapshot.zoom_level, "sync");
                 }
                 continue;
             }
 
             match self.create_content_view(*tab_id, url, *rect, &snapshot) {
                 Ok(entry) => {
+                    if active_tab_id == Some(*tab_id) {
+                        created_active = true;
+                    }
                     content.insert(*tab_id, entry);
                 }
                 Err(error) => {
                     tracing::warn!(%error, %url, "failed to create content webview");
                 }
             }
+        }
+        drop(content);
+        if created_active {
+            self.apply_zoom_to_active(&snapshot, snapshot.zoom_level);
         }
     }
 
@@ -721,7 +793,7 @@ impl GuiState {
             .with_bounds(rect)
             .with_initialization_script(CONTENT_SHORTCUTS_SCRIPT)
             .with_ipc_handler(move |request: Request<String>| {
-                ipc_state.handle_ipc(request.body().as_str());
+                ipc_state.handle_ipc(request.body().as_str(), Some(tab_id));
             })
             .with_document_title_changed_handler(move |title: String| {
                 title_state
@@ -756,20 +828,8 @@ impl GuiState {
                     return false;
                 }
                 navigation_state.render_shell_state();
-                let bundle = navigation_state
-                    .controller
-                    .borrow()
-                    .injections_for_url(&target_url);
-                if !bundle.is_empty()
-                    && let Some(slot) = weak_slot.upgrade()
-                    && let Some(webview) = slot.borrow().as_ref()
-                    && let Err(error) = webview.evaluate_script(&bundle)
-                {
-                    tracing::warn!(
-                        %error,
-                        %target_url,
-                        "failed to inject userscripts on navigation"
-                    );
+                if let Some(slot) = weak_slot.upgrade() {
+                    navigation_state.apply_navigation_effects(&slot, &target_url);
                 }
                 true
             })
@@ -799,9 +859,7 @@ impl GuiState {
         {
             tracing::warn!(%error, %url, "failed to inject userscripts into new page");
         }
-        if let Err(error) = webview.zoom(snapshot.zoom_level) {
-            tracing::warn!(%error, "failed to apply zoom to new content webview");
-        }
+        Self::apply_zoom_to_webview(&webview, snapshot.zoom_level, "create_content_view");
         *slot.borrow_mut() = Some(webview);
 
         if snapshot.reader_mode {
@@ -828,6 +886,35 @@ impl GuiState {
         {
             tracing::warn!(%error, action, "failed to run content webview script");
         }
+    }
+
+    fn apply_navigation_effects(&self, slot: &ContentSlot, target_url: &str) {
+        let bundle = self.controller.borrow().injections_for_url(target_url);
+        if let Some(webview) = slot.borrow().as_ref() {
+            if !bundle.is_empty()
+                && let Err(error) = webview.evaluate_script(&bundle)
+            {
+                tracing::warn!(
+                    %error,
+                    %target_url,
+                    "failed to inject userscripts on navigation"
+                );
+            }
+            let zoom_level = self.controller.borrow().zoom_level;
+            Self::apply_zoom_to_webview(webview, zoom_level, "navigation");
+        }
+    }
+
+    fn apply_zoom_to_webview(webview: &WebView, level: f64, action: &str) {
+        if let Err(error) = webview.zoom(clamp_zoom_level(level)) {
+            tracing::warn!(%error, action, "failed to apply zoom to content webview");
+        }
+    }
+
+    fn apply_zoom_to_active(&self, snapshot: &UiStateSnapshot, level: f64) {
+        self.with_active_content(snapshot, |webview| {
+            Self::apply_zoom_to_webview(webview, level, "apply_zoom_to_active");
+        });
     }
 
     fn with_active_content(&self, snapshot: &UiStateSnapshot, action: impl FnOnce(&WebView)) {
@@ -857,29 +944,36 @@ impl GuiState {
         let Some(tab_id) = Self::active_tab_id(snapshot) else {
             return;
         };
-        let mut content = self.content.borrow_mut();
-        let Some(entry) = content.get_mut(&tab_id) else {
-            return;
-        };
-        let slot = Rc::clone(&entry.slot);
-        let live_url = slot
-            .borrow()
-            .as_ref()
-            .and_then(|webview| webview.url().ok());
-        let current_url = live_url.as_deref().unwrap_or(entry.current_url.as_str());
-        if current_url == url {
-            url.clone_into(&mut entry.current_url);
-            return;
-        }
-        let load_result = slot.borrow().as_ref().map(|webview| webview.load_url(url));
-        match load_result {
-            Some(Ok(())) => {
+        let loaded = {
+            let mut content = self.content.borrow_mut();
+            let Some(entry) = content.get_mut(&tab_id) else {
+                return;
+            };
+            let slot = Rc::clone(&entry.slot);
+            let live_url = slot
+                .borrow()
+                .as_ref()
+                .and_then(|webview| webview.url().ok());
+            let current_url = live_url.as_deref().unwrap_or(entry.current_url.as_str());
+            if current_url == url {
                 url.clone_into(&mut entry.current_url);
+                return;
             }
-            Some(Err(error)) => {
-                tracing::warn!(%error, %url, "failed to load URL in content webview");
+            let load_result = slot.borrow().as_ref().map(|webview| webview.load_url(url));
+            match load_result {
+                Some(Ok(())) => {
+                    url.clone_into(&mut entry.current_url);
+                    true
+                }
+                Some(Err(error)) => {
+                    tracing::warn!(%error, %url, "failed to load URL in content webview");
+                    false
+                }
+                None => false,
             }
-            None => {}
+        };
+        if loaded {
+            self.apply_zoom_to_active(snapshot, snapshot.zoom_level);
         }
     }
 
@@ -889,12 +983,7 @@ impl GuiState {
             | UiCommand::ZoomIn
             | UiCommand::ZoomOut
             | UiCommand::ZoomReset => {
-                let level = snapshot.zoom_level;
-                self.with_active_content(snapshot, |webview| {
-                    if let Err(error) = webview.zoom(level) {
-                        tracing::warn!(%error, "failed to apply zoom to content webview");
-                    }
-                });
+                self.apply_zoom_to_active(snapshot, snapshot.zoom_level);
             }
             UiCommand::ToggleDevTools => {
                 let open = self.controller.borrow().dev_tools_open;
@@ -981,6 +1070,7 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
         metrics,
         modal_open: Cell::new(false),
     });
+    state.surface.connect_resize(&state);
 
     let shell_html = {
         let controller = state.controller.borrow();
@@ -994,7 +1084,7 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
         .with_initialization_script(MODAL_OBSERVER_SCRIPT)
         .with_ipc_handler({
             let state = Rc::clone(&state);
-            move |request: Request<String>| state.handle_ipc(request.body().as_str())
+            move |request: Request<String>| state.handle_ipc(request.body().as_str(), None)
         })
         .with_navigation_handler(|_url: String| true);
 
@@ -1020,9 +1110,11 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
                 event: WindowEvent::Resized(size),
                 ..
             } => {
-                state
-                    .metrics
-                    .set(WindowMetrics::from_physical(size, window.scale_factor()));
+                let metrics = state
+                    .surface
+                    .allocated_metrics()
+                    .unwrap_or_else(|| WindowMetrics::from_physical(size, window.scale_factor()));
+                state.metrics.set(metrics);
                 state.sync();
             }
             Event::WindowEvent {
@@ -1033,9 +1125,11 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
                     },
                 ..
             } => {
-                state
-                    .metrics
-                    .set(WindowMetrics::from_physical(*new_inner_size, scale_factor));
+                let metrics = state
+                    .surface
+                    .allocated_metrics()
+                    .unwrap_or_else(|| WindowMetrics::from_physical(*new_inner_size, scale_factor));
+                state.metrics.set(metrics);
                 state.sync();
             }
             Event::WindowEvent {
@@ -1053,15 +1147,6 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
         }
         *control_flow = ControlFlow::WaitUntil(next_idle_check);
     })
-}
-
-#[cfg(target_os = "linux")]
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "GTK widget sizes are i32 logical pixels sized by the window metrics"
-)]
-fn gtk_dimension(value: f64) -> i32 {
-    value.max(1.0).round() as i32
 }
 
 /// Decodes the embedded PNG logo into a platform window icon.
@@ -1150,6 +1235,14 @@ fn png_pixels_to_rgba(
 
 fn reader_mode_script(enabled: bool) -> String {
     READER_MODE_SCRIPT.replace("__ENABLED__", if enabled { "true" } else { "false" })
+}
+
+fn clamp_zoom_level(level: f64) -> f64 {
+    if level.is_finite() {
+        level.clamp(MIN_GUI_ZOOM_LEVEL, MAX_GUI_ZOOM_LEVEL)
+    } else {
+        1.0
+    }
 }
 
 fn external_url(raw: &str) -> Option<String> {
