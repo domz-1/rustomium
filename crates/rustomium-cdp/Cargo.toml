@@ -10,3 +10,7 @@ description = "Chrome DevTools Protocol (CDP) JSON-RPC types and dispatcher."
 workspace = true
 
 [dependencies]
+rustomium-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
