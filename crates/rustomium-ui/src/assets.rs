@@ -755,4 +755,40 @@ mod tests {
             serde_json::from_str(&rendered[start..end]).expect("escaped JSON parses back");
         assert_eq!(decoded, snapshot);
     }
+
+    #[test]
+    fn shell_only_renders_mute_button_for_audible_or_muted_tabs() {
+        assert!(CHROME_SHELL_HTML.contains("if (tab.audible || tab.muted) {"));
+        assert!(CHROME_SHELL_HTML.contains("actions.append(tabAction(tab.muted ? 'mute' : 'volume'"));
+        assert!(!CHROME_SHELL_HTML.contains(
+            "actions.append(tabAction('mute', tab.muted ? 'Unmute tab' : 'Mute tab'"
+        ));
+        assert!(!CHROME_SHELL_HTML.contains("if (tab.muted) indicators.append(icon('mute', 12))"));
+        assert!(
+            !CHROME_SHELL_HTML
+                .contains("else if (tab.audible) indicators.append(icon('volume', 12))")
+        );
+        assert!(CHROME_SHELL_HTML.contains("tab-action-hover"));
+        assert!(CHROME_SHELL_HTML.contains(".tab:hover .tab-action-hover"));
+        assert!(CHROME_SHELL_HTML.contains("tab-action-close"));
+    }
+
+    #[test]
+    fn shell_guards_suggestions_open_on_active_focus_and_dismisses_overlays() {
+        assert!(CHROME_SHELL_HTML.contains("var inputFocused = document.activeElement === ui.omniboxInput;"));
+        assert!(CHROME_SHELL_HTML.contains("if (!inputFocused || suggestions.length === 0) {"));
+        assert!(CHROME_SHELL_HTML.contains(
+            "var show = suggestionsVisible && omniFocused && inputFocused && suggestions.length > 0;"
+        ));
+        assert!(CHROME_SHELL_HTML.contains("ui.suggestions.classList.remove('open')"));
+        assert!(CHROME_SHELL_HTML.contains("function dismissOmniboxOverlays()"));
+        assert!(CHROME_SHELL_HTML.contains("ui.omniboxInput.blur()"));
+        assert!(CHROME_SHELL_HTML.contains("if (chromeMenuOpen) setChromeMenu(false)"));
+        assert!(CHROME_SHELL_HTML.contains("if (paletteOpen) closePalette()"));
+        assert!(CHROME_SHELL_HTML.contains("if (workspaceModalOpen) closeWorkspaceModal()"));
+        assert!(CHROME_SHELL_HTML.contains(
+            "function chooseSuggestion(suggestion) {\n    dismissOmniboxOverlays();"
+        ));
+        assert!(CHROME_SHELL_HTML.contains("dismissOmniboxOverlays();\n      if (!value) return;"));
+    }
 }

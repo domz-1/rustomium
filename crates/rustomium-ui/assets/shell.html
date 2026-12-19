@@ -325,14 +325,24 @@
   }
   .tab.incognito .tab-favicon { background: var(--surface-active); color: var(--text); }
   .tab-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
-  .tab-indicators { display: inline-flex; align-items: center; gap: 3px; color: var(--text-faint); flex: none; }
-  .tab-indicators .icon { width: 12px; height: 12px; }
-  .tab-actions { display: inline-flex; align-items: center; gap: 1px; flex: none; opacity: 0; transition: opacity var(--transition); }
-  .tab:hover .tab-actions, .tab:focus-within .tab-actions, .tab.active .tab-actions { opacity: 1; }
+  .tab-indicators { display: inline-flex; align-items: center; gap: 3px; color: var(--text-faint); flex: none; opacity: 0.72; }
+  .tab-indicators .icon { width: 11px; height: 11px; }
+  .tab-actions { display: inline-flex; align-items: center; gap: 1px; flex: none; }
   .tab-action {
-    width: 21px; height: 21px; display: grid; place-items: center;
+    width: 21px; height: 21px; padding: 0; flex: none; display: grid; place-items: center;
     border: 0; border-radius: 50%; background: transparent; color: var(--text-faint);
-    transition: background var(--transition), color var(--transition);
+    transition: background var(--transition), color var(--transition), opacity var(--transition), width var(--transition);
+  }
+  .tab-action-hover,
+  .tab-action-close {
+    width: 0; opacity: 0; overflow: hidden; pointer-events: none;
+  }
+  .tab:hover .tab-action-hover,
+  .tab:focus-within .tab-action-hover,
+  .tab:hover .tab-action-close,
+  .tab:focus-within .tab-action-close,
+  .tab.active .tab-action-close {
+    width: 21px; opacity: 1; pointer-events: auto;
   }
   .tab-action:hover { background: var(--surface-hover); color: var(--text); }
   .tab-action.on { color: var(--accent-strong); }
@@ -1573,23 +1583,23 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
       );
       var indicators = h('span', { class: 'tab-indicators' });
       if (tab.pinned) indicators.append(icon('pin', 12));
-      if (tab.muted) indicators.append(icon('mute', 12));
-      else if (tab.audible) indicators.append(icon('volume', 12));
       if (tab.suspended) indicators.append(icon('suspend', 12));
       if (indicators.childNodes.length) tabEl.append(indicators);
       var actions = h('span', { class: 'tab-actions' });
       actions.append(tabAction('pin', tab.pinned ? 'Unpin tab' : 'Pin tab', function () {
         post({ type: 'toggle_pin', tab_id: tab.id });
-      }, tab.pinned));
-      actions.append(tabAction('mute', tab.muted ? 'Unmute tab' : 'Mute tab', function () {
-        post({ type: 'toggle_mute', tab_id: tab.id });
-      }, tab.muted));
+      }, tab.pinned, 'tab-action-hover'));
+      if (tab.audible || tab.muted) {
+        actions.append(tabAction(tab.muted ? 'mute' : 'volume', tab.muted ? 'Unmute tab' : 'Mute tab', function () {
+          post({ type: 'toggle_mute', tab_id: tab.id });
+        }, tab.muted));
+      }
       actions.append(tabAction('suspend', 'Suspend tab', function () {
         post({ type: 'suspend_tab', tab_id: tab.id });
-      }, tab.suspended));
+      }, tab.suspended, 'tab-action-hover'));
       actions.append(tabAction('close', 'Close tab', function () {
         post({ type: 'close_tab', tab_id: tab.id });
-      }, false, 'tab-close'));
+      }, false, 'tab-close tab-action-close'));
       tabEl.append(actions);
       container.append(tabEl);
     });
@@ -1741,7 +1751,16 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
 
   function renderSuggestions() {
     var suggestions = (state && state.suggestions) || [];
-    var show = suggestionsVisible && omniFocused && suggestions.length > 0;
+    var inputFocused = document.activeElement === ui.omniboxInput;
+    if (!inputFocused || suggestions.length === 0) {
+      suggestionsVisible = false;
+      omniSelected = -1;
+      ui.suggestions.classList.remove('open');
+      ui.suggestions.setAttribute('aria-hidden', 'true');
+      ui.suggestions.replaceChildren();
+      return;
+    }
+    var show = suggestionsVisible && omniFocused && inputFocused && suggestions.length > 0;
     ui.suggestions.classList.toggle('open', show);
     ui.suggestions.setAttribute('aria-hidden', show ? 'false' : 'true');
     ui.suggestions.replaceChildren();
@@ -1771,12 +1790,22 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     });
   }
 
-  function chooseSuggestion(suggestion) {
+  function dismissOmniboxOverlays() {
     suggestionsVisible = false;
     omniSelected = -1;
     omniFocused = false;
-    post({ type: 'navigate', input: suggestion.url || suggestion.title || '' });
+    ui.suggestions.classList.remove('open');
+    ui.suggestions.setAttribute('aria-hidden', 'true');
+    if (ui.omniboxInput) ui.omniboxInput.blur();
+    if (chromeMenuOpen) setChromeMenu(false);
+    if (paletteOpen) closePalette();
+    if (workspaceModalOpen) closeWorkspaceModal();
     renderSuggestions();
+  }
+
+  function chooseSuggestion(suggestion) {
+    dismissOmniboxOverlays();
+    post({ type: 'navigate', input: suggestion.url || suggestion.title || '' });
   }
 
   function buildNtpTiles(s) {
@@ -2934,12 +2963,9 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
         return;
       }
       var value = ui.omniboxInput.value.trim();
+      dismissOmniboxOverlays();
       if (!value) return;
-      suggestionsVisible = false;
-      omniSelected = -1;
       post({ type: 'navigate', input: value });
-      ui.omniboxInput.blur();
-      renderSuggestions();
     });
 
     ui.btnBookmark.addEventListener('click', function () {
