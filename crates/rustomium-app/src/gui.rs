@@ -13,7 +13,9 @@ use std::{
 };
 
 use anyhow::anyhow;
-use rustomium_core::{TabId, TabLayout};
+use rustomium_core::TabId;
+#[cfg(not(target_os = "linux"))]
+use rustomium_core::TabLayout;
 use rustomium_net::ShieldDecision;
 use rustomium_tabs::now_unix_timestamp;
 use rustomium_ui::{SidePanel, UiCommand, UiStateSnapshot, parse_command, serialize_snapshot};
@@ -29,40 +31,52 @@ use wry::{
 };
 
 use crate::controller::{AppController, host_from_url};
+#[cfg(all(feature = "gui", target_os = "linux"))]
+use crate::native_chrome::{ChromeAction, NativeChromeBar};
 
 /// How often the GUI checks for idle tabs eligible for RAM hibernation.
 const IDLE_CHECK_INTERVAL: Duration = Duration::from_secs(10);
 
 /// Height of the horizontal title bar.
+#[cfg(not(target_os = "linux"))]
 const TITLEBAR_HEIGHT: f64 = 0.0;
 
 /// Height of the horizontal tab strip.
+#[cfg(not(target_os = "linux"))]
 const TABSTRIP_HEIGHT: f64 = 40.0;
 
 /// Height of the main Chrome toolbar.
+#[cfg(not(target_os = "linux"))]
 const TOOLBAR_HEIGHT: f64 = 46.0;
 
 /// Height of the bookmarks bar.
+#[cfg(not(target_os = "linux"))]
 const BOOKMARKS_BAR_HEIGHT: f64 = 32.0;
 
 /// Embedded application logo used as the native window icon on every platform.
 const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../assets/rustomium-logo.png");
 
 /// Extra top inset that keeps the find bar visible above web content.
+#[cfg(not(target_os = "linux"))]
 const FIND_BAR_INSET: f64 = 52.0;
 
 /// Width of the right-side panel overlay.
 const SIDE_PANEL_WIDTH: f64 = 372.0;
 
 /// Width reserved at the right when the Chrome menu is open.
+#[cfg(not(target_os = "linux"))]
 const MENU_RESERVED_WIDTH: f64 = 284.0;
 
 /// Height reserved at the top when Omnibox suggestions are open.
+#[cfg(not(target_os = "linux"))]
 const SUGGESTIONS_RESERVED_HEIGHT: f64 = 220.0;
 
 /// Width of the vertical tab rail at wide, medium, and narrow breakpoints.
+#[cfg(not(target_os = "linux"))]
 const SIDEBAR_WIDTH_WIDE: f64 = 256.0;
+#[cfg(not(target_os = "linux"))]
 const SIDEBAR_WIDTH_MEDIUM: f64 = 216.0;
+#[cfg(not(target_os = "linux"))]
 const SIDEBAR_WIDTH_NARROW: f64 = 172.0;
 
 /// Minimum zoom level applied to native content webviews (25%).
@@ -429,46 +443,67 @@ impl ContentLayout {
     ) -> Self {
         let width = metrics.width.max(1.0);
         let height = metrics.height.max(1.0);
-        let vertical = snapshot.tab_layout == TabLayout::Vertical;
-        let sidebar_width = if vertical {
-            if width <= 760.0 {
-                SIDEBAR_WIDTH_NARROW
-            } else if width <= 1020.0 {
-                SIDEBAR_WIDTH_MEDIUM
+        #[cfg(target_os = "linux")]
+        {
+            // The native GTK Chrome bar is packed above the content `Fixed`, so
+            // web content starts at the viewport origin with no chrome inset.
+            let _ = (menu_open, suggestions_open);
+            let right = if snapshot.open_panel == SidePanel::None {
+                0.0
             } else {
-                SIDEBAR_WIDTH_WIDE
+                (width * 0.92).min(SIDE_PANEL_WIDTH)
+            };
+            Self {
+                left: 0.0,
+                top: 0.0,
+                width: (width - right).max(1.0),
+                height: height.max(1.0),
             }
-        } else {
-            0.0
-        };
-        let titlebar = if vertical { 0.0 } else { TITLEBAR_HEIGHT };
-        let tabstrip = if vertical { 0.0 } else { TABSTRIP_HEIGHT };
-        let bookmarks = if snapshot.show_bookmarks_bar {
-            BOOKMARKS_BAR_HEIGHT
-        } else {
-            0.0
-        };
-        let find_inset = if snapshot.find_query.is_some() {
-            FIND_BAR_INSET
-        } else {
-            0.0
-        };
-        let suggestions_inset = if suggestions_open {
-            SUGGESTIONS_RESERVED_HEIGHT
-        } else {
-            0.0
-        };
-        let top = titlebar + tabstrip + TOOLBAR_HEIGHT + bookmarks + find_inset + suggestions_inset;
-        let right = if snapshot.open_panel == SidePanel::None {
-            if menu_open { MENU_RESERVED_WIDTH } else { 0.0 }
-        } else {
-            (width * 0.92).min(SIDE_PANEL_WIDTH)
-        };
-        Self {
-            left: sidebar_width,
-            top,
-            width: (width - sidebar_width - right).max(1.0),
-            height: (height - top).max(1.0),
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let vertical = snapshot.tab_layout == TabLayout::Vertical;
+            let sidebar_width = if vertical {
+                if width <= 760.0 {
+                    SIDEBAR_WIDTH_NARROW
+                } else if width <= 1020.0 {
+                    SIDEBAR_WIDTH_MEDIUM
+                } else {
+                    SIDEBAR_WIDTH_WIDE
+                }
+            } else {
+                0.0
+            };
+            let titlebar = if vertical { 0.0 } else { TITLEBAR_HEIGHT };
+            let tabstrip = if vertical { 0.0 } else { TABSTRIP_HEIGHT };
+            let bookmarks = if snapshot.show_bookmarks_bar {
+                BOOKMARKS_BAR_HEIGHT
+            } else {
+                0.0
+            };
+            let find_inset = if snapshot.find_query.is_some() {
+                FIND_BAR_INSET
+            } else {
+                0.0
+            };
+            let suggestions_inset = if suggestions_open {
+                SUGGESTIONS_RESERVED_HEIGHT
+            } else {
+                0.0
+            };
+            let top =
+                titlebar + tabstrip + TOOLBAR_HEIGHT + bookmarks + find_inset + suggestions_inset;
+            let right = if snapshot.open_panel == SidePanel::None {
+                if menu_open { MENU_RESERVED_WIDTH } else { 0.0 }
+            } else {
+                (width * 0.92).min(SIDE_PANEL_WIDTH)
+            };
+            Self {
+                left: sidebar_width,
+                top,
+                width: (width - sidebar_width - right).max(1.0),
+                height: (height - top).max(1.0),
+            }
         }
     }
 
@@ -675,6 +710,8 @@ impl WebViewSurface {
 struct GuiState {
     controller: Rc<RefCell<AppController>>,
     shell: Rc<RefCell<Option<WebView>>>,
+    #[cfg(target_os = "linux")]
+    native_chrome: NativeChromeBar,
     content: Rc<RefCell<ContentMap>>,
     web_context: RefCell<WebContext>,
     surface: WebViewSurface,
@@ -696,11 +733,10 @@ impl GuiState {
     }
 
     fn render_shell_state(&self) {
-        let snapshot_result = {
-            let controller = self.controller.borrow();
-            serialize_snapshot(&controller.snapshot())
-        };
-        match snapshot_result {
+        let snapshot = self.controller.borrow().snapshot();
+        #[cfg(target_os = "linux")]
+        self.native_chrome.sync_snapshot(&snapshot);
+        match serialize_snapshot(&snapshot) {
             Ok(snapshot_json) => self.push_snapshot_json(&snapshot_json),
             Err(error) => tracing::warn!(%error, "failed to serialize UI snapshot for shell"),
         }
@@ -828,6 +864,16 @@ impl GuiState {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    fn handle_chrome_action(self: &Rc<Self>, action: ChromeAction) {
+        match action {
+            ChromeAction::Command(command) => self.execute_command(&command),
+            ChromeAction::SuspendBackgroundTabs => {
+                let _ = self.handle_palette_command("__rustomium_suspend_background_tabs", None);
+            }
+        }
+    }
+
     fn dismisses_modal(command: &UiCommand) -> bool {
         matches!(
             command,
@@ -892,9 +938,66 @@ impl GuiState {
         }
     }
 
+    /// Keeps the `shell.html` `WebView` alive only while it is actually needed.
+    ///
+    /// On Linux an external website with no open side panel is rendered purely
+    /// by its content `WebView` under the native GTK Chrome bar, so dropping
+    /// the shell reclaims its `WebKitWebProcess` (~91-120 MB). Internal pages
+    /// and side panels recreate the shell on demand from the current snapshot.
+    #[cfg(target_os = "linux")]
+    fn ensure_shell(self: &Rc<Self>, snapshot: &UiStateSnapshot) {
+        let needs_shell = self.controller.borrow().active_content_url().is_none()
+            || snapshot.open_panel != SidePanel::None;
+        if needs_shell {
+            let missing = self.shell.borrow().is_none();
+            if missing && let Err(error) = self.create_shell_webview(snapshot) {
+                tracing::warn!(%error, "failed to create shell webview");
+            }
+        } else {
+            let present = self.shell.borrow().is_some();
+            if present {
+                *self.shell.borrow_mut() = None;
+                tracing::debug!("dropped shell webview to reclaim renderer memory");
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn create_shell_webview(self: &Rc<Self>, snapshot: &UiStateSnapshot) -> anyhow::Result<()> {
+        let shell_html = rustomium_ui::render_shell_html(snapshot)
+            .map_err(|error| anyhow!("failed to render browser shell: {error}"))?;
+        let webview = {
+            let mut web_context = self.web_context.borrow_mut();
+            let shell_builder = WebViewBuilder::with_web_context(&mut web_context)
+                .with_html(shell_html)
+                .with_bounds(full_window_rect(self.metrics.get()))
+                .with_initialization_script(MODAL_OBSERVER_SCRIPT)
+                .with_ipc_handler({
+                    let state = Rc::clone(self);
+                    move |request: Request<String>| {
+                        state.handle_ipc(request.body().as_str(), None);
+                    }
+                })
+                .with_navigation_handler(|_url: String| true);
+            self.surface.build(shell_builder, &self.window)?
+        };
+        tune_shell_webview(&webview);
+        *self.shell.borrow_mut() = Some(webview);
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn sync_native_chrome(self: &Rc<Self>, snapshot: &UiStateSnapshot) {
+        self.native_chrome.sync_snapshot(snapshot);
+        self.ensure_shell(snapshot);
+    }
+
     fn sync(self: &Rc<Self>) {
         let snapshot = self.controller.borrow().snapshot();
         let metrics = self.metrics.get();
+
+        #[cfg(target_os = "linux")]
+        self.sync_native_chrome(&snapshot);
 
         self.sync_shell_bounds(metrics);
 
@@ -1288,9 +1391,11 @@ impl GuiState {
 
 /// Opens the native Rustomium window and runs the desktop event loop.
 ///
-/// The window hosts a full-size shell `WebView` plus one child `WebView` per
-/// active content tab, handles Chrome actions on the live page, and persists
-/// the session when the window closes.
+/// The window hosts a shell `WebView` plus one child `WebView` per active
+/// content tab, handles Chrome actions on the live page, and persists the
+/// session when the window closes. On Linux the shell is created lazily only
+/// for internal pages and open side panels, while external sites run under the
+/// native GTK Chrome bar with no shell renderer process.
 ///
 /// # Errors
 ///
@@ -1300,8 +1405,39 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
     let event_loop = EventLoop::new();
     configure_low_memory_pressure();
     let window = Rc::new(create_window(&event_loop)?);
-    let surface = WebViewSurface::new(&window)?;
-    let metrics = Cell::new(WindowMetrics::current(&window));
+    let state = build_gui_state(&window, controller)?;
+    state.sync();
+    run_event_loop(event_loop, state, window)
+}
+
+fn build_gui_state(window: &Rc<Window>, controller: AppController) -> anyhow::Result<Rc<GuiState>> {
+    // The native GTK Chrome bar must be packed before the content `Fixed` on
+    // Linux so the webpage viewport starts directly below the header bar.
+    #[cfg(target_os = "linux")]
+    let chrome_state_slot = Rc::new(RefCell::new(None::<std::rc::Weak<GuiState>>));
+    #[cfg(target_os = "linux")]
+    let native_chrome = {
+        let chrome_state_slot = Rc::clone(&chrome_state_slot);
+        NativeChromeBar::new(window, move |action| {
+            let state = chrome_state_slot
+                .borrow()
+                .as_ref()
+                .and_then(std::rc::Weak::upgrade);
+            if let Some(state) = state {
+                state.handle_chrome_action(action);
+            }
+        })?
+    };
+
+    let surface = WebViewSurface::new(window)?;
+    let whole_metrics = WindowMetrics::current(window);
+    #[cfg(target_os = "linux")]
+    let metrics = Cell::new(WindowMetrics {
+        width: whole_metrics.width,
+        height: (whole_metrics.height - native_chrome.height()).max(1.0),
+    });
+    #[cfg(not(target_os = "linux"))]
+    let metrics = Cell::new(whole_metrics);
 
     let web_context_dir = controller
         .profile
@@ -1313,17 +1449,31 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
     let state = Rc::new(GuiState {
         controller: Rc::new(RefCell::new(controller)),
         shell: Rc::new(RefCell::new(None)),
+        #[cfg(target_os = "linux")]
+        native_chrome,
         content: Rc::new(RefCell::new(HashMap::new())),
         web_context,
         surface,
-        window: Rc::clone(&window),
+        window: Rc::clone(window),
         metrics,
         modal_open: Cell::new(false),
         menu_open: Cell::new(false),
         suggestions_open: Cell::new(false),
     });
+    #[cfg(target_os = "linux")]
+    {
+        *chrome_state_slot.borrow_mut() = Some(Rc::downgrade(&state));
+    }
     state.surface.connect_resize(&state);
 
+    #[cfg(not(target_os = "linux"))]
+    create_shell_at_startup(&state)?;
+
+    Ok(state)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn create_shell_at_startup(state: &Rc<GuiState>) -> anyhow::Result<()> {
     let shell_html = {
         let controller = state.controller.borrow();
         rustomium_ui::render_shell_html(&controller.snapshot())
@@ -1337,16 +1487,20 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
             .with_bounds(full_window_rect(state.metrics.get()))
             .with_initialization_script(MODAL_OBSERVER_SCRIPT)
             .with_ipc_handler({
-                let state = Rc::clone(&state);
-                move |request: Request<String>| state.handle_ipc(request.body().as_str(), None)
+                let state = Rc::clone(state);
+                move |request: Request<String>| {
+                    state.handle_ipc(request.body().as_str(), None);
+                }
             })
             .with_navigation_handler(|_url: String| true);
         state.surface.build(shell_builder, &state.window)?
     };
     tune_shell_webview(&shell_webview);
     *state.shell.borrow_mut() = Some(shell_webview);
-    state.sync();
+    Ok(())
+}
 
+fn run_event_loop(event_loop: EventLoop<()>, state: Rc<GuiState>, window: Rc<Window>) -> ! {
     let mut next_idle_check = Instant::now() + IDLE_CHECK_INTERVAL;
     event_loop.run(move |event, _, control_flow| {
         match event {
@@ -1536,8 +1690,8 @@ fn configure_low_memory_pressure() {
     {
         let mut settings = webkit2gtk::MemoryPressureSettings::new();
         settings.set_memory_limit(128);
-        settings.set_conservative_threshold(0.65);
         settings.set_strict_threshold(0.85);
+        settings.set_conservative_threshold(0.65);
         settings.set_poll_interval(5.0);
         settings.set_kill_threshold(0.0);
         webkit2gtk::WebsiteDataManager::set_memory_pressure_settings(&mut settings);
