@@ -23,7 +23,7 @@ use tao::{
     window::{Icon, Window, WindowBuilder},
 };
 use wry::{
-    Rect, WebView, WebViewBuilder,
+    Rect, WebContext, WebView, WebViewBuilder,
     dpi::{LogicalPosition, LogicalSize},
     http::Request,
 };
@@ -31,7 +31,7 @@ use wry::{
 use crate::controller::{AppController, host_from_url};
 
 /// How often the GUI checks for idle tabs eligible for RAM hibernation.
-const IDLE_CHECK_INTERVAL: Duration = Duration::from_secs(30);
+const IDLE_CHECK_INTERVAL: Duration = Duration::from_secs(15);
 
 /// Height of the horizontal title bar.
 const TITLEBAR_HEIGHT: f64 = 0.0;
@@ -676,6 +676,7 @@ struct GuiState {
     controller: Rc<RefCell<AppController>>,
     shell: Rc<RefCell<Option<WebView>>>,
     content: Rc<RefCell<ContentMap>>,
+    web_context: RefCell<WebContext>,
     surface: WebViewSurface,
     window: Rc<Window>,
     metrics: Cell<WindowMetrics>,
@@ -783,6 +784,17 @@ impl GuiState {
             "__rustomium_suggestions_close" => {
                 self.suggestions_open.set(false);
                 self.sync();
+            }
+            "__rustomium_suspend_background_tabs" => {
+                let suspended = self
+                    .controller
+                    .borrow_mut()
+                    .tabs
+                    .suspend_idle_tabs(now_unix_timestamp(), 0);
+                if !suspended.is_empty() {
+                    self.render_shell_state();
+                    self.sync();
+                }
             }
             "__rustomium_open_palette" => {
                 self.evaluate_on_shell(OPEN_PALETTE_SCRIPT, "open_palette");
@@ -1001,7 +1013,15 @@ impl GuiState {
         let title_state = Rc::clone(self);
         let new_window_state = Rc::clone(self);
 
-        let builder = WebViewBuilder::new()
+        let tab_is_incognito = self
+            .controller
+            .borrow()
+            .tabs
+            .tab(tab_id)
+            .is_some_and(|tab| tab.incognito);
+        let mut web_context = self.web_context.borrow_mut();
+        let builder = WebViewBuilder::with_web_context(&mut web_context)
+            .with_incognito(tab_is_incognito)
             .with_devtools(true)
             .with_url(url)
             .with_bounds(bounds.rect)
@@ -1277,10 +1297,18 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
     let surface = WebViewSurface::new(&window)?;
     let metrics = Cell::new(WindowMetrics::current(&window));
 
+    let web_context_dir = controller
+        .profile
+        .data_dir
+        .as_ref()
+        .map(|dir| dir.join("webview"));
+    let web_context = RefCell::new(WebContext::new(web_context_dir));
+
     let state = Rc::new(GuiState {
         controller: Rc::new(RefCell::new(controller)),
         shell: Rc::new(RefCell::new(None)),
         content: Rc::new(RefCell::new(HashMap::new())),
+        web_context,
         surface,
         window: Rc::clone(&window),
         metrics,
@@ -1296,17 +1324,19 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
             .map_err(|error| anyhow!("failed to render browser shell: {error}"))?
     };
 
-    let shell_builder = WebViewBuilder::new()
-        .with_html(shell_html)
-        .with_bounds(full_window_rect(state.metrics.get()))
-        .with_initialization_script(MODAL_OBSERVER_SCRIPT)
-        .with_ipc_handler({
-            let state = Rc::clone(&state);
-            move |request: Request<String>| state.handle_ipc(request.body().as_str(), None)
-        })
-        .with_navigation_handler(|_url: String| true);
-
-    let shell_webview = state.surface.build(shell_builder, &state.window)?;
+    let shell_webview = {
+        let mut web_context = state.web_context.borrow_mut();
+        let shell_builder = WebViewBuilder::with_web_context(&mut web_context)
+            .with_html(shell_html)
+            .with_bounds(full_window_rect(state.metrics.get()))
+            .with_initialization_script(MODAL_OBSERVER_SCRIPT)
+            .with_ipc_handler({
+                let state = Rc::clone(&state);
+                move |request: Request<String>| state.handle_ipc(request.body().as_str(), None)
+            })
+            .with_navigation_handler(|_url: String| true);
+        state.surface.build(shell_builder, &state.window)?
+    };
     *state.shell.borrow_mut() = Some(shell_webview);
     state.sync();
 

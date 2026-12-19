@@ -1763,9 +1763,9 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     var ram = s.ram || { active_tabs: 0, suspended_tabs: 0, estimated_saved_mb: 0 };
     ui.ramLabel.textContent = (ram.suspended_tabs || 0) + ' suspended';
     ui.ramValue.textContent = (ram.estimated_saved_mb || 0) + ' MB';
-    ui.ramBadge.title = 'RAM Saver - active tabs: ' + (ram.active_tabs || 0) +
-      ', suspended tabs: ' + (ram.suspended_tabs || 0) +
-      ', estimated saved: ' + (ram.estimated_saved_mb || 0) + ' MB';
+    ui.ramBadge.title = 'Click to hibernate idle background tabs & free RAM — active: ' + (ram.active_tabs || 0) +
+      ', suspended: ' + (ram.suspended_tabs || 0) +
+      ', est. saved: ' + (ram.estimated_saved_mb || 0) + ' MB';
 
     var panelButtons = document.querySelectorAll('[data-panel]');
     for (var i = 0; i < panelButtons.length; i += 1) {
@@ -3199,7 +3199,7 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
       post({ type: 'toggle_shield' });
     });
     ui.ramBadge.addEventListener('click', function () {
-      togglePanel('settings');
+      post({ type: 'run_command_palette', command_id: '__rustomium_suspend_background_tabs' });
     });
     ui.profilePill.addEventListener('click', function () {
       togglePanel('settings');
