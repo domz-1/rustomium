@@ -64,12 +64,13 @@ cargo run -p rustomium-app -- --export-bookmarks
 
 ---
 
-## Architecture & Verification
+## Architecture, Comparison & Open Source
 
-- See [ARCHITECTURE.md](ARCHITECTURE.md) for the layered pipeline diagram.
-- See [docs/superpowers/specs/2026-12-19-rustomium-design.md](docs/superpowers/specs/2026-12-19-rustomium-design.md) and [docs/superpowers/plans/2026-12-19-rustomium-master-plan.md](docs/superpowers/plans/2026-12-19-rustomium-master-plan.md) for the full design spec and phased execution plan.
-- Core deterministic crates are designed for incremental differential verification with [`rust-anything`](https://github.com/erkamyaman/rust-anything).
+- **[Chrome vs Rustomium — Giant Feature Comparison](docs/COMPARISON.md)**: Full 12-category comparison covering Chrome parity, RAM hibernation, Shield, AI Sidebar, Workspaces, and Security.
+- **[ARCHITECTURE.md](ARCHITECTURE.md)**: Layered pipeline diagram and design principles.
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** · **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** · **[SECURITY.md](SECURITY.md)**: Open source contribution & security guidelines.
+- **Downloads (All OSes)**: Pre-built binaries for **Linux** (`.deb` & `.tar.gz`), **Windows** (`.zip`), and **macOS** (Intel & Apple Silicon `.tar.gz`) are published automatically on [GitHub Releases](https://github.com/domz-1/rustomium/releases).
 
 ## License
 
-Dual-licensed under `MIT OR Apache-2.0`.
+Dual-licensed under [MIT](LICENSE-MIT) OR [Apache-2.0](LICENSE-APACHE).
