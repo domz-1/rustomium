@@ -234,6 +234,9 @@ pub struct TabSummary {
     pub title: String,
     /// Current page URL.
     pub url: String,
+    /// Optional favicon URL for the tab.
+    #[serde(default)]
+    pub favicon_url: Option<String>,
     /// Whether the tab is pinned.
     pub pinned: bool,
     /// Whether the tab is muted.
@@ -581,6 +584,7 @@ mod tests {
                 workspace_id,
                 title: "Rust".to_owned(),
                 url: "https://rust-lang.org".to_owned(),
+                favicon_url: Some("https://rust-lang.org/favicon.ico".to_owned()),
                 pinned: true,
                 muted: false,
                 audible: true,
@@ -931,6 +935,27 @@ mod tests {
         assert_eq!(value["reader_mode"], json!(true));
         assert_eq!(value["find_query"], json!("rust"));
         assert_eq!(value["passwords"][0]["username"], json!("alice"));
+        assert_eq!(
+            value["tabs"][0]["favicon_url"],
+            json!("https://rust-lang.org/favicon.ico")
+        );
+    }
+
+    #[test]
+    fn tab_summary_favicon_url_is_optional_and_defaults_to_none() {
+        let snapshot = sample_snapshot();
+        let tab = &snapshot.tabs[0];
+        let decoded: TabSummary = round_trip(tab);
+        assert_eq!(decoded.favicon_url, tab.favicon_url);
+
+        let mut value = serde_json::to_value(tab).expect("tab serializes");
+        value
+            .as_object_mut()
+            .expect("tab is an object")
+            .remove("favicon_url");
+        let legacy: TabSummary = serde_json::from_value(value).expect("legacy tab parses");
+        assert_eq!(legacy.favicon_url, None);
+        assert_eq!(legacy.title, "Rust");
     }
 
     #[test]
