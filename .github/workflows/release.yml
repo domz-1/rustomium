@@ -261,7 +261,7 @@ jobs:
         working-directory: artifacts
         run: |
           set -euo pipefail
-          sha256sum * > SHA256SUMS.txt
+          sha256sum *.tar.gz *.deb *.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Publish release with artifacts
@@ -287,5 +287,8 @@ jobs:
             WebKitGTK 4.1 and GTK 3 runtime libraries; the `.deb` declares them as
             dependencies. Windows requires the WebView2 runtime.
           files: |
-            artifacts/*
+            artifacts/*.tar.gz
+            artifacts/*.deb
+            artifacts/*.zip
+            artifacts/SHA256SUMS.txt
           fail_on_unmatched_files: true
