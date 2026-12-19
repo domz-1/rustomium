@@ -10,3 +10,11 @@ description = "Async Rust network client, shield integration, and download manag
 workspace = true
 
 [dependencies]
+rustomium-core.workspace = true
+rustomium-shield.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+url.workspace = true
+tracing.workspace = true
