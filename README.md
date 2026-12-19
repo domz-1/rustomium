@@ -94,6 +94,20 @@ Rustomium gives you **every daily-driver Chrome feature** plus native Rust super
 
 ---
 
+## Measured Performance (`--release`)
+
+Reproducible with `cargo run --release -p rustomium-app --example bench` (see [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)):
+
+| Metric | Measured Result |
+| --- | --- |
+| **Binary Footprint** | **`9.1 MB`** (vs `416 MB` Google Chrome on Linux — **~45.7× smaller**) |
+| **Cold Headless Startup** | **`0.10 s` (`100 ms`)** · Peak RSS **`~38.0 MB`** |
+| **Shield Ad/Tracker Eval** | **`725,878 req/s`** (`100,000` URLs in `137.76 ms`) |
+| **Omnibox Resolution** | **`837,082 ops/s`** (`100,000` queries in `119.46 ms`) |
+| **200-Tab RAM Hibernation Sweep** | **`2.71 µs`** (suspends `199` idle tabs) |
+
+---
+
 ## Quick Start
 
 ```bash
