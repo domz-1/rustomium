@@ -1,6 +1,6 @@
 //! Unified application controller tying together every Rustomium subsystem.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::{Context, anyhow};
 use rustomium_ai::AiClient;
@@ -56,6 +56,8 @@ pub struct AppController {
     pub last_suggestions: Vec<OmniboxSuggestion>,
     /// Active page zoom multiplier, clamped to `[0.25, 5.0]`.
     pub zoom_level: f64,
+    /// Favicon URLs discovered from live page documents, keyed by tab.
+    favicon_overrides: HashMap<TabId, String>,
     /// Whether the bookmarks bar is visible below the toolbar.
     pub show_bookmarks_bar: bool,
     /// Whether reader mode is active for the current page.
@@ -91,6 +93,7 @@ impl AppController {
             open_panel: SidePanel::None,
             last_suggestions: Vec::new(),
             zoom_level: 1.0,
+            favicon_overrides: HashMap::new(),
             show_bookmarks_bar: true,
             reader_mode: false,
             find_query: None,
@@ -160,6 +163,7 @@ impl AppController {
             }
             UiCommand::CloseTab { tab_id } => {
                 self.tabs.close_tab(tab_id)?;
+                self.favicon_overrides.remove(&tab_id);
             }
             UiCommand::ReopenClosedTab => {
                 let _ = self.tabs.reopen_last_closed_tab();
@@ -171,13 +175,17 @@ impl AppController {
                 let _ = self.navigate_input(&input)?;
             }
             UiCommand::GoBack => {
-                if let Some(tab_id) = self.tabs.active_tab_id() {
-                    let _ = self.tabs.go_back(tab_id)?;
+                if let Some(tab_id) = self.tabs.active_tab_id()
+                    && self.tabs.go_back(tab_id)?
+                {
+                    self.favicon_overrides.remove(&tab_id);
                 }
             }
             UiCommand::GoForward => {
-                if let Some(tab_id) = self.tabs.active_tab_id() {
-                    let _ = self.tabs.go_forward(tab_id)?;
+                if let Some(tab_id) = self.tabs.active_tab_id()
+                    && self.tabs.go_forward(tab_id)?
+                {
+                    self.favicon_overrides.remove(&tab_id);
                 }
             }
             UiCommand::Reload => {
@@ -366,12 +374,36 @@ impl AppController {
             tracing::warn!(%error, "failed to sync tab URL");
             return;
         }
+        self.favicon_overrides.remove(&tab_id);
         if !self.profile.is_incognito()
             && !incognito
             && !is_internal_url(&history_url)
             && let Err(error) = self.store.record_visit(&history_url, &title)
         {
             tracing::warn!(%error, "failed to record link navigation history");
+        }
+    }
+
+    /// Updates a tab's favicon URL reported by its live page document.
+    ///
+    /// Empty URLs and unknown tab identifiers are ignored. The override is
+    /// cleared whenever the tab navigates to a new document.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "favicon URLs arrive owned from webview IPC messages"
+    )]
+    pub fn sync_tab_favicon(&mut self, tab_id: TabId, favicon_url: String) {
+        let Some(tab) = self.tabs.tab(tab_id) else {
+            return;
+        };
+        let trimmed = favicon_url.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        if tab.favicon_url.as_deref() == Some(trimmed) {
+            self.favicon_overrides.remove(&tab_id);
+        } else {
+            self.favicon_overrides.insert(tab_id, trimmed.to_owned());
         }
     }
 
@@ -484,6 +516,12 @@ impl AppController {
                 workspace_id: tab.workspace_id,
                 title: tab.title.clone(),
                 url: tab.url.clone(),
+                favicon_url: self
+                    .favicon_overrides
+                    .get(&tab.id)
+                    .or(tab.favicon_url.as_ref())
+                    .cloned()
+                    .or_else(|| default_favicon_url(&tab.url)),
                 pinned: tab.pinned,
                 muted: tab.muted,
                 audible: tab.audible,
@@ -780,6 +818,7 @@ impl AppController {
         };
         self.tabs
             .navigate_tab(tab_id, cleaned_url.clone(), title.clone(), now)?;
+        self.favicon_overrides.remove(&tab_id);
 
         let tab_is_incognito = self.tabs.tab(tab_id).is_some_and(|tab| tab.incognito);
         if !self.profile.is_incognito() && !tab_is_incognito && !is_internal_url(&cleaned_url) {
@@ -813,6 +852,7 @@ impl AppController {
             title.clone(),
             now_unix_timestamp(),
         )?;
+        self.favicon_overrides.remove(&tab_id);
         if !self.profile.is_incognito() && !tab_is_incognito && !is_internal_url(&cleaned_url) {
             self.store
                 .record_visit(&cleaned_url, &title)
@@ -1051,6 +1091,19 @@ fn profile_directory_component(name: &str) -> String {
             }
         })
         .collect()
+}
+
+fn default_favicon_url(raw_url: &str) -> Option<String> {
+    let lower = raw_url.trim().to_ascii_lowercase();
+    let scheme = if lower.starts_with("https://") {
+        "https"
+    } else if lower.starts_with("http://") {
+        "http"
+    } else {
+        return None;
+    };
+    let host = host_from_url(raw_url)?;
+    Some(format!("{scheme}://{host}/favicon.ico"))
 }
 
 pub(crate) fn host_from_url(raw: &str) -> Option<String> {
