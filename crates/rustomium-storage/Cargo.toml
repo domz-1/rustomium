@@ -10,3 +10,9 @@ description = "Bundled SQLite persistence for history, bookmarks, downloads, and
 workspace = true
 
 [dependencies]
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+uuid.workspace = true
