@@ -10,3 +10,7 @@ description = "Tab manager, workspaces, split view, and smart RAM auto-suspender
 workspace = true
 
 [dependencies]
+rustomium-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
