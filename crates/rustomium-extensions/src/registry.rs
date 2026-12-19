@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::error::ExtensionError;
+use crate::manifest::parse_chrome_extension_dir;
 use crate::matcher::MatchPattern;
 use crate::userscript::{RunAt, UserScript, parse_userscript, slugify};
 
@@ -51,6 +52,25 @@ impl ExtensionRegistry {
         script.id.clone_from(&id);
         self.entries.push(script);
         Ok(id)
+    }
+
+    /// Load an unpacked Chrome extension directory containing a `manifest.json`
+    /// (Manifest V2 or V3) and install all declared `content_scripts`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ExtensionError`] when `manifest.json` or any referenced JS/CSS
+    /// asset cannot be read or parsed.
+    pub fn load_chrome_extension_dir(&mut self, dir: &Path) -> Result<Vec<String>, ExtensionError> {
+        let scripts = parse_chrome_extension_dir(dir)?;
+        let mut installed_ids = Vec::with_capacity(scripts.len());
+        for mut script in scripts {
+            let id = self.unique_id(&script.id);
+            script.id.clone_from(&id);
+            self.entries.push(script);
+            installed_ids.push(id);
+        }
+        Ok(installed_ids)
     }
 
     /// Install a custom CSS stylesheet scoped to a URL match pattern.

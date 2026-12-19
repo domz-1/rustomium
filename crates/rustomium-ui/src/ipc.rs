@@ -152,6 +152,28 @@ pub enum UiCommand {
     PrintPage,
     /// Saves the active page to disk.
     SavePage,
+    /// Loads an unpacked Chrome extension directory containing `manifest.json`.
+    InstallChromeExtension {
+        /// Local filesystem path to the unpacked extension directory.
+        dir_path: String,
+    },
+    /// Installs a `// ==UserScript==` directly from source text.
+    InstallUserscript {
+        /// Raw userscript source including metadata header.
+        source: String,
+    },
+    /// Enables or disables an installed extension.
+    ToggleExtension {
+        /// Unique extension identifier.
+        id: String,
+        /// Target enabled state.
+        enabled: bool,
+    },
+    /// Removes an installed extension by identifier.
+    RemoveExtension {
+        /// Unique extension identifier.
+        id: String,
+    },
 }
 
 /// The AI action requested from the sidebar.
@@ -323,6 +345,23 @@ pub struct PasswordSummary {
     pub updated_at: i64,
 }
 
+/// Display metadata for an installed Chrome extension or userscript.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct ExtensionSummary {
+    /// Unique extension identifier.
+    pub id: String,
+    /// Display name from `manifest.json` or `@name`.
+    pub name: String,
+    /// Extension version string.
+    pub version: String,
+    /// Short description of what the extension does.
+    pub description: String,
+    /// Whether the extension is currently enabled.
+    pub enabled: bool,
+    /// Number of URL match patterns declared by the extension.
+    pub matches_count: usize,
+}
+
 const fn default_zoom_level() -> f64 {
     1.0
 }
@@ -389,6 +428,9 @@ pub struct UiStateSnapshot {
     /// Safe metadata for saved passwords; never contains plaintext secrets.
     #[serde(default)]
     pub passwords: Vec<PasswordSummary>,
+    /// Installed Chrome extensions and userscripts.
+    #[serde(default)]
+    pub extensions: Vec<ExtensionSummary>,
 }
 
 impl Default for UiStateSnapshot {
@@ -417,6 +459,7 @@ impl Default for UiStateSnapshot {
             reader_mode: false,
             find_query: None,
             passwords: Vec::new(),
+            extensions: Vec::new(),
         }
     }
 }
@@ -647,6 +690,7 @@ mod tests {
                 username: "alice".to_owned(),
                 updated_at: 1_700_000_300,
             }],
+            extensions: Vec::new(),
         }
     }
 

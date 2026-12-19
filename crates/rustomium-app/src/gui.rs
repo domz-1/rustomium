@@ -565,7 +565,12 @@ impl WebViewSurface {
                     return;
                 }
                 state.metrics.set(WindowMetrics { width, height });
-                state.sync();
+                let deferred = Rc::downgrade(&state);
+                gtk::glib::idle_add_local_once(move || {
+                    if let Some(state) = deferred.upgrade() {
+                        state.sync();
+                    }
+                });
             });
         }
         #[cfg(not(target_os = "linux"))]
@@ -593,6 +598,13 @@ impl WebViewSurface {
         }
     }
 
+    #[cfg_attr(
+        target_os = "linux",
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "non-Linux targets propagate wry::WebView::set_bounds errors"
+        )
+    )]
     fn set_webview_bounds(
         &self,
         webview: &WebView,
@@ -602,18 +614,25 @@ impl WebViewSurface {
         width: f64,
         height: f64,
     ) -> anyhow::Result<()> {
-        webview.set_bounds(rect)?;
         #[cfg(target_os = "linux")]
         {
             use gtk::prelude::{FixedExt, WidgetExt};
             use wry::WebViewExtUnix;
 
+            let x = gtk_coord(left);
+            let y = gtk_coord(top);
+            let w = gtk_dimension(width);
+            let h = gtk_dimension(height);
             let widget = webview.webview();
-            widget.set_size_request(gtk_dimension(width), gtk_dimension(height));
-            self.fixed.move_(&widget, gtk_coord(left), gtk_coord(top));
+            widget.set_size_request(w, h);
+            self.fixed.move_(&widget, x, y);
+            widget.size_allocate(&gtk::Allocation::new(x, y, w, h));
+            widget.queue_resize();
+            let _ = rect;
         }
         #[cfg(not(target_os = "linux"))]
         {
+            webview.set_bounds(rect)?;
             let _ = (left, top, width, height);
         }
         Ok(())
@@ -884,8 +903,12 @@ impl GuiState {
         let mut content = self.content.borrow_mut();
         content.retain(|tab_id, _| live_urls.contains_key(tab_id));
 
-        for entry in content.values() {
-            if let Some(webview) = entry.slot.borrow().as_ref()
+        for (tab_id, entry) in content.iter() {
+            let stays_visible = visible
+                .iter()
+                .any(|(visible_id, _, _)| visible_id == tab_id);
+            if !stays_visible
+                && let Some(webview) = entry.slot.borrow().as_ref()
                 && let Err(error) = webview.set_visible(false)
             {
                 tracing::warn!(%error, "failed to hide inactive content webview");
@@ -1191,6 +1214,14 @@ impl GuiState {
             }
             UiCommand::Navigate { .. } | UiCommand::GoBack | UiCommand::GoForward => {
                 self.load_active_url(snapshot, &snapshot.active_url);
+            }
+            UiCommand::InstallChromeExtension { .. }
+            | UiCommand::InstallUserscript { .. }
+            | UiCommand::ToggleExtension { .. } => {
+                let bundle = self.controller.borrow().injections_for_active_tab();
+                if !bundle.is_empty() {
+                    self.evaluate_on_active(snapshot, &bundle, "inject_extension");
+                }
             }
             _ => {}
         }

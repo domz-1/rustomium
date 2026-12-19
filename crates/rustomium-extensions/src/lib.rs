@@ -25,11 +25,13 @@
 #![forbid(unsafe_code)]
 
 mod error;
+mod manifest;
 mod matcher;
 mod registry;
 mod userscript;
 
 pub use error::ExtensionError;
+pub use manifest::parse_chrome_extension_dir;
 pub use matcher::MatchPattern;
 pub use registry::{ExtensionRegistry, PageInjection};
 pub use userscript::{RunAt, UserScript, parse_userscript};

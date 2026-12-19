@@ -14,8 +14,8 @@ use rustomium_shield::ShieldEngine;
 use rustomium_storage::{BrowserStore, SavedTab};
 use rustomium_tabs::{TabManager, now_unix_timestamp};
 use rustomium_ui::{
-    OmniboxSuggestion, PasswordSummary, RamSummary, ShieldSummary, SidePanel, SuggestionSource,
-    TabSummary, UiCommand, UiStateSnapshot, parse_command, serialize_snapshot,
+    ExtensionSummary, OmniboxSuggestion, PasswordSummary, RamSummary, ShieldSummary, SidePanel,
+    SuggestionSource, TabSummary, UiCommand, UiStateSnapshot, parse_command, serialize_snapshot,
 };
 
 /// Maximum number of bookmarks, history entries, and downloads included in a UI snapshot.
@@ -150,6 +150,10 @@ impl AppController {
     ///
     /// Returns an error when the command references a missing tab or workspace,
     /// or when a storage operation fails.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "central exhaustive dispatcher for all typed browser UI commands"
+    )]
     pub fn handle_ui_command(&mut self, command: UiCommand) -> anyhow::Result<UiStateSnapshot> {
         if self.handle_chrome_command(&command)? {
             return Ok(self.snapshot());
@@ -247,7 +251,11 @@ impl AppController {
             | UiCommand::SavePassword { .. }
             | UiCommand::DeletePassword { .. }
             | UiCommand::PrintPage
-            | UiCommand::SavePage => {}
+            | UiCommand::SavePage
+            | UiCommand::InstallChromeExtension { .. }
+            | UiCommand::InstallUserscript { .. }
+            | UiCommand::ToggleExtension { .. }
+            | UiCommand::RemoveExtension { .. } => {}
         }
 
         Ok(self.snapshot())
@@ -304,6 +312,29 @@ impl AppController {
             }
             UiCommand::SavePage => {
                 tracing::info!("save page requested for active page");
+            }
+            UiCommand::InstallChromeExtension { dir_path } => {
+                let path = std::path::Path::new(dir_path.trim());
+                let ids = self
+                    .extensions
+                    .load_chrome_extension_dir(path)
+                    .with_context(|| {
+                        format!("failed to load Chrome extension from `{dir_path}`")
+                    })?;
+                tracing::info!(count = ids.len(), dir = %dir_path, "loaded unpacked Chrome extension");
+            }
+            UiCommand::InstallUserscript { source } => {
+                let id = self
+                    .extensions
+                    .install_userscript(source)
+                    .context("failed to install userscript")?;
+                tracing::info!(%id, "installed userscript");
+            }
+            UiCommand::ToggleExtension { id, enabled } => {
+                let _ = self.extensions.set_enabled(id, *enabled);
+            }
+            UiCommand::RemoveExtension { id } => {
+                let _ = self.extensions.remove(id);
             }
             _ => return Ok(false),
         }
@@ -584,7 +615,23 @@ impl AppController {
                     updated_at: entry.updated_at,
                 })
                 .collect(),
+            extensions: self.extension_summaries(),
         }
+    }
+
+    fn extension_summaries(&self) -> Vec<ExtensionSummary> {
+        self.extensions
+            .list()
+            .into_iter()
+            .map(|ext| ExtensionSummary {
+                id: ext.id.clone(),
+                name: ext.name.clone(),
+                version: ext.version.clone(),
+                description: ext.description.clone(),
+                enabled: ext.enabled,
+                matches_count: ext.matches.len(),
+            })
+            .collect()
     }
 
     /// Saves non-incognito open tabs as the profile session when persistence is enabled.

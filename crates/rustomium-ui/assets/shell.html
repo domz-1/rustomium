@@ -2231,18 +2231,91 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     return [list];
   }
 
-  function buildExtensionsPanel() {
-    return [
-      emptyState('puzzle', 'Userscripts engine', 'Userscripts and custom CSS that match the active page are injected by the Rustomium extensions engine.'),
-      h('div', { class: 'panel-card' },
-        h('div', { class: 'panel-card-title' }, icon('extensions', 15), h('span', { text: 'Supported metadata' })),
-        h('p', { class: 'panel-hint', text: 'Headers include @name, @version, @match, @exclude, and @run-at. Match patterns such as *://*.example.com/* select where scripts run.' })
-      ),
-      h('div', { class: 'panel-card' },
-        h('div', { class: 'panel-card-title' }, icon('sparkles', 15), h('span', { text: 'Custom CSS' })),
-        h('p', { class: 'panel-hint', text: 'Per-site stylesheets can be enabled or disabled per extension from the Rust extensions registry.' })
-      )
-    ];
+  function buildExtensionsPanel(s) {
+    var nodes = [];
+    var extensions = (s && s.extensions) || [];
+
+    var dirInput = h('input', {
+      class: 'panel-input',
+      type: 'text',
+      placeholder: '/path/to/chrome-extension-folder (manifest.json)',
+      'aria-label': 'Unpacked Chrome extension folder path'
+    });
+    var loadBtn = h('button', {
+      class: 'primary-btn',
+      type: 'button',
+      text: 'Load unpacked',
+      onclick: function () {
+        var dirPath = dirInput.value.trim();
+        if (!dirPath) return;
+        send({ type: 'install_chrome_extension', dir_path: dirPath });
+        dirInput.value = '';
+      }
+    });
+    nodes.push(h('div', { class: 'panel-card' },
+      h('div', { class: 'panel-card-title' }, icon('extensions', 15), h('span', { text: 'Load Chrome Extension (manifest.json)' })),
+      h('p', { class: 'panel-hint', text: 'Load any unpacked Chrome MV2/MV3 extension folder with content_scripts (JS & CSS).' }),
+      dirInput,
+      h('div', { class: 'panel-actions' }, loadBtn)
+    ));
+
+    var scriptInput = h('textarea', {
+      class: 'panel-input',
+      rows: '4',
+      placeholder: '// ==UserScript==\n// @name My Script\n// @match *://*/*\n// ==/UserScript==\nconsole.log("hi");',
+      'aria-label': 'Userscript source'
+    });
+    var installScriptBtn = h('button', {
+      class: 'secondary-btn',
+      type: 'button',
+      text: 'Install userscript',
+      onclick: function () {
+        var src = scriptInput.value.trim();
+        if (!src) return;
+        send({ type: 'install_userscript', source: src });
+        scriptInput.value = '';
+      }
+    });
+    nodes.push(h('div', { class: 'panel-card' },
+      h('div', { class: 'panel-card-title' }, icon('sparkles', 15), h('span', { text: 'Install Userscript' })),
+      scriptInput,
+      h('div', { class: 'panel-actions' }, installScriptBtn)
+    ));
+
+    if (!extensions.length) {
+      nodes.push(emptyState('puzzle', 'No extensions installed yet', 'Load an unpacked Chrome extension folder or install a userscript above.'));
+      return nodes;
+    }
+
+    var list = h('div', { class: 'panel-list' });
+    extensions.forEach(function (ext) {
+      var toggleBtn = h('button', {
+        class: ext.enabled ? 'secondary-btn' : 'primary-btn',
+        type: 'button',
+        text: ext.enabled ? 'Disable' : 'Enable',
+        onclick: function () {
+          send({ type: 'toggle_extension', id: ext.id, enabled: !ext.enabled });
+        }
+      });
+      var removeBtn = h('button', {
+        class: 'secondary-btn',
+        type: 'button',
+        text: 'Remove',
+        onclick: function () {
+          send({ type: 'remove_extension', id: ext.id });
+        }
+      });
+      list.append(h('div', { class: 'panel-card' },
+        h('div', { class: 'panel-card-title' },
+          icon('extensions', 15),
+          h('span', { text: ext.name + ' v' + ext.version })
+        ),
+        h('p', { class: 'panel-hint', text: ext.description || 'Active extension' }),
+        h('div', { class: 'panel-actions' }, toggleBtn, removeBtn)
+      ));
+    });
+    nodes.push(list);
+    return nodes;
   }
 
   function buildPasswordsPanel(s) {
