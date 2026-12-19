@@ -129,6 +129,7 @@ jobs:
           key: release-${{ matrix.target }}
 
       - name: Build release binary
+        shell: bash
         run: cargo build --release -p rustomium-app --features gui --target "$TARGET"
 
       - name: Package Linux artifacts (tar.gz + .deb)
