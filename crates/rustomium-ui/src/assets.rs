@@ -881,7 +881,9 @@ mod tests {
         assert!(viewport.contains("if (isNewTabUrl(url)) {"));
         assert!(viewport.contains("renderNewTabPage();"));
         assert!(viewport.contains("ui.viewport.replaceChildren();"));
-        assert!(viewport.contains("ui.viewport.classList.toggle('is-external', isExternalUrl(url));"));
+        assert!(
+            viewport.contains("ui.viewport.classList.toggle('is-external', isExternalUrl(url));")
+        );
     }
 
     #[test]
