@@ -149,6 +149,15 @@ const CONTENT_SHORTCUTS_SCRIPT: &str = r"
     }
   }
   window.addEventListener('keydown', handleShortcut, true);
+  window.addEventListener('wheel', function (event) {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    if (event.deltaY < 0) {
+      send({ type: 'zoom_in' });
+    } else if (event.deltaY > 0) {
+      send({ type: 'zoom_out' });
+    }
+  }, { passive: false, capture: true });
 
   var audibleMedia = [];
   function mediaElement(target) {
