@@ -9,6 +9,7 @@
     --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     --bg: #202124;
+    --bg-app: #202124;
     --bg-elevated: rgba(41, 42, 45, 0.96);
     --bg-solid: #292a2d;
     --glass: rgba(32, 33, 36, 0.86);
@@ -43,11 +44,11 @@
     --radius-md: 12px;
     --radius-lg: 18px;
     --radius-pill: 999px;
-    --titlebar-h: 32px;
-    --tabstrip-h: 42px;
+    --titlebar-h: 0px;
+    --tabstrip-h: 40px;
     --toolbar-h: 46px;
-    --bookmarks-h: 34px;
-    --top-chrome-h: 154px;
+    --bookmarks-h: 32px;
+    --top-chrome-h: 86px;
     --sidebar-w: 256px;
     --sidebar-active-w: 0px;
     --panel-w: 372px;
@@ -57,6 +58,7 @@
 
   :root[data-theme="light"] {
     --bg: #f8f9fa;
+    --bg-app: #f8f9fa;
     --bg-elevated: rgba(255, 255, 255, 0.97);
     --bg-solid: #ffffff;
     --glass: rgba(255, 255, 255, 0.84);
@@ -93,6 +95,7 @@
   @media (prefers-color-scheme: light) {
     :root[data-theme="system"] {
       --bg: #f8f9fa;
+      --bg-app: #f8f9fa;
       --bg-elevated: rgba(255, 255, 255, 0.97);
       --bg-solid: #ffffff;
       --glass: rgba(255, 255, 255, 0.84);
@@ -129,13 +132,13 @@
 
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html, body { height: 100%; margin: 0; }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--bg-app); }
   body {
     font-family: var(--font-sans);
     font-size: 13px;
     line-height: 1.4;
     color: var(--text);
-    background: var(--bg);
+    background: var(--bg-app);
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
   }
@@ -167,10 +170,10 @@
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    height: 100vh;
-    width: 100vw;
+    height: 100%;
+    width: 100%;
     overflow: hidden;
-    background: var(--chrome-frame);
+    background: var(--bg-app);
   }
   .sidebar { display: none; }
   .main {
@@ -193,8 +196,7 @@
     border-right: 1px solid var(--border);
     background: var(--chrome-frame);
   }
-  .shell[data-layout="vertical"] .titlebar,
-  .shell[data-layout="vertical"] .tabstrip-horizontal { display: none; }
+  .shell[data-layout="vertical"] .tabbar-row { display: none; }
 
   .brand { display: flex; align-items: center; gap: 8px; padding: 2px 4px 6px; min-width: 0; }
   .brand-mark {
@@ -254,9 +256,21 @@
   .ws-add:hover { background: var(--surface-hover); color: var(--text); }
   .ws-add .icon { width: 13px; height: 13px; }
 
+  .tabbar-row {
+    display: flex; align-items: center; gap: 8px;
+    min-height: var(--tabstrip-h);
+    padding: 0 10px;
+    background: var(--chrome-frame);
+    min-width: 0;
+  }
+  .tabbar-row .ws-row { flex: 0 1 auto; max-width: 44%; }
+  .tabbar-row .ws-name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+  .tabbar-row .incognito-pill { margin-left: auto; }
+
   .tabstrip-horizontal {
     display: flex; align-items: flex-end; gap: 2px;
-    min-height: var(--tabstrip-h); padding: 6px 10px 0;
+    flex: 1 1 auto; min-width: 0; min-height: 0;
+    padding: 4px 0 0;
     border-bottom: 0;
     background: var(--chrome-frame);
     overflow-x: auto; overflow-y: hidden;
@@ -339,7 +353,7 @@
     position: relative; z-index: 4;
     display: flex; align-items: center; gap: 6px;
     min-height: var(--toolbar-h);
-    padding: 6px 10px;
+    padding: 4px 10px;
     border-bottom: 1px solid var(--border);
     background: var(--chrome-toolbar);
   }
@@ -391,6 +405,7 @@
   .omnibox-chip.zoomed { background: var(--accent-soft); color: var(--accent-strong); }
   .suggestions {
     position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 30;
+    display: none;
     max-height: 340px; overflow-y: auto;
     padding: 6px;
     border-radius: var(--radius-md);
@@ -400,6 +415,7 @@
     -webkit-backdrop-filter: blur(24px) saturate(150%);
     box-shadow: var(--shadow-lg);
   }
+  .suggestions.open { display: block; }
   .suggestion {
     display: flex; align-items: center; gap: 10px;
     width: 100%; padding: 8px 10px; text-align: left;
@@ -464,6 +480,7 @@
   .menu-dots { font-size: 19px; line-height: 1; font-weight: 600; transform: translateY(-1px); }
   .chrome-menu {
     position: absolute; top: calc(100% + 6px); right: 10px; z-index: 60;
+    display: none;
     width: 274px; max-height: 76vh; overflow-y: auto;
     padding: 6px;
     border-radius: 12px;
@@ -473,7 +490,7 @@
     -webkit-backdrop-filter: blur(24px) saturate(150%);
     box-shadow: var(--shadow-lg);
   }
-  .chrome-menu[hidden] { display: none !important; }
+  .chrome-menu.open { display: block; }
   .menu-item {
     display: flex; align-items: center; gap: 10px;
     width: 100%; min-height: 32px; padding: 6px 10px;
@@ -506,7 +523,7 @@
   .bookmarks-bar {
     display: flex; align-items: center; gap: 4px;
     min-height: var(--bookmarks-h);
-    padding: 3px 10px;
+    padding: 2px 10px;
     border-bottom: 1px solid var(--border);
     background: var(--chrome-toolbar);
     overflow-x: auto; overflow-y: hidden;
@@ -593,7 +610,7 @@
     position: absolute; z-index: 19;
     top: calc(var(--top-chrome-h, 80px) + 10px);
     right: 14px;
-    display: flex; align-items: center; gap: 4px;
+    display: none; align-items: center; gap: 4px;
     padding: 5px 6px;
     border-radius: 12px;
     border: 1px solid var(--border-strong);
@@ -602,7 +619,7 @@
     -webkit-backdrop-filter: blur(24px) saturate(150%);
     box-shadow: var(--shadow-lg);
   }
-  .find-bar[hidden] { display: none !important; }
+  .find-bar.open { display: flex; }
   .find-bar > .icon { width: 15px; height: 15px; color: var(--text-faint); margin: 0 2px 0 4px; }
   .find-bar input {
     width: 190px; height: 30px; padding: 0 8px;
@@ -903,12 +920,14 @@
   @media (max-width: 1020px) {
     :root { --sidebar-w: 216px; }
     .pill .pill-label, .ram-pill .ram-label, .profile-name { display: none; }
-    .toolbar { gap: 4px; padding: 6px 8px; }
+    .toolbar { gap: 4px; padding: 4px 8px; }
     .viewport { padding: 18px; }
   }
   @media (max-width: 760px) {
     :root { --sidebar-w: 172px; }
     .titlebar { padding: 4px 8px; }
+    .tabbar-row { padding: 0 8px; gap: 6px; }
+    .tabbar-row .ws-row { max-width: 40%; }
     .status-group .ram-pill { display: none; }
     .panel-group .panel-btn { width: 30px; }
     .omnibox-chip { padding: 0 5px; }
@@ -946,14 +965,13 @@
     </div>
   </aside>
   <div class="main">
-    <header class="titlebar" id="titlebar">
+    <div class="tabbar-row" id="tabbar-row">
       <div class="ws-row" id="workspaces-horizontal" role="group" aria-label="Workspaces"></div>
-      <div class="titlebar-spacer"></div>
+      <div class="tabstrip-horizontal" id="tabs-horizontal" role="tablist" aria-label="Tabs"></div>
       <span class="incognito-pill" id="incognito-pill" hidden>
         <span class="icon" data-icon="incognito"></span><span>Incognito</span>
       </span>
-    </header>
-    <div class="tabstrip-horizontal" id="tabs-horizontal" role="tablist" aria-label="Tabs"></div>
+    </div>
     <div class="toolbar" id="toolbar">
       <div class="nav-group" role="group" aria-label="Navigation">
         <button class="icon-btn" id="btn-back" type="button" aria-label="Go back" title="Go back (&#8592;)">
@@ -989,7 +1007,7 @@
             </button>
           </span>
         </div>
-        <div class="suggestions" id="suggestions" role="listbox" aria-label="Address suggestions" hidden></div>
+        <div class="suggestions" id="omnibox-suggestions" role="listbox" aria-label="Address suggestions" aria-hidden="true"></div>
       </form>
       <div class="status-group">
         <button class="pill shield-pill" id="shield-badge" type="button" aria-pressed="true" title="Rustomium Shield">
@@ -1029,7 +1047,7 @@
               aria-haspopup="menu" aria-expanded="false" title="Customize and control Rustomium">
         <span class="menu-dots" aria-hidden="true">&#8942;</span>
       </button>
-      <div class="chrome-menu" id="chrome-menu" role="menu" aria-label="Chrome menu" hidden>
+      <div class="chrome-menu" id="chrome-menu" role="menu" aria-label="Chrome menu" aria-hidden="true">
         <button class="menu-item" type="button" role="menuitem" data-action="new_tab">
           <span class="icon" data-icon="plus"></span><span class="menu-label">New Tab</span><span class="menu-meta">Ctrl T</span>
         </button>
@@ -1091,7 +1109,7 @@
     </div>
     <div class="bookmarks-bar" id="bookmarks-bar" role="toolbar" aria-label="Bookmarks bar"></div>
     <main class="viewport" id="viewport" aria-label="Page viewport"></main>
-    <div class="find-bar" id="find-bar" role="search" aria-label="Find in page" hidden>
+    <div class="find-bar" id="find-bar" role="search" aria-label="Find in page" aria-hidden="true">
       <span class="icon" data-icon="search" aria-hidden="true"></span>
       <input id="find-input" type="text" placeholder="Find in page" aria-label="Find in page" autocomplete="off" spellcheck="false">
       <span class="find-count" id="find-count" aria-live="polite"></span>
@@ -1225,7 +1243,6 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
   var ui = {
     shell: document.getElementById('shell'),
     sidebar: document.getElementById('sidebar'),
-    titlebar: document.getElementById('titlebar'),
     toolbar: document.getElementById('toolbar'),
     bookmarksBar: document.getElementById('bookmarks-bar'),
     wsHorizontal: document.getElementById('workspaces-horizontal'),
@@ -1250,7 +1267,7 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     btnBookmark: document.getElementById('btn-bookmark'),
     zoomBadge: document.getElementById('zoom-badge'),
     btnReader: document.getElementById('btn-reader'),
-    suggestions: document.getElementById('suggestions'),
+    suggestions: document.getElementById('omnibox-suggestions'),
     shieldBadge: document.getElementById('shield-badge'),
     shieldLabel: document.getElementById('shield-label'),
     shieldCount: document.getElementById('shield-count'),
@@ -1702,7 +1719,8 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     if (s.find_query) {
       if (!findOpen && !findDismissed) {
         findOpen = true;
-        ui.findBar.hidden = false;
+        ui.findBar.classList.add('open');
+        ui.findBar.setAttribute('aria-hidden', 'false');
       }
       if (findOpen) {
         if (document.activeElement !== ui.findInput) ui.findInput.value = s.find_query;
@@ -1711,7 +1729,8 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     } else {
       findDismissed = false;
       if (!findOpen) {
-        ui.findBar.hidden = true;
+        ui.findBar.classList.remove('open');
+        ui.findBar.setAttribute('aria-hidden', 'true');
         ui.findCount.textContent = '';
       }
     }
@@ -1723,7 +1742,8 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
   function renderSuggestions() {
     var suggestions = (state && state.suggestions) || [];
     var show = suggestionsVisible && omniFocused && suggestions.length > 0;
-    ui.suggestions.hidden = !show;
+    ui.suggestions.classList.toggle('open', show);
+    ui.suggestions.setAttribute('aria-hidden', show ? 'false' : 'true');
     ui.suggestions.replaceChildren();
     if (!show) return;
     if (omniSelected >= suggestions.length) omniSelected = suggestions.length - 1;
@@ -2390,15 +2410,24 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     var bookmarksHeight = bookmarksVisible ? Math.round(bookmarksRect.height) : 0;
     var vertical = ui.shell.dataset.layout === 'vertical';
     var sidebarWidth = vertical ? Math.round(ui.sidebar.getBoundingClientRect().width) : 0;
-    var titlebarHeight = vertical ? 0 : Math.round(ui.titlebar.getBoundingClientRect().height);
+    var titlebarHeight = 0;
     var horizontalTabsHeight = vertical ? 0 : Math.round(ui.tabsHorizontal.getBoundingClientRect().height);
     var toolbarHeight = Math.round(toolbarRect.height);
+    var top = Math.max(0, Math.round(viewportRect.top - shellRect.top));
+    var left = Math.max(0, Math.round(viewportRect.left - shellRect.left));
+    if (left === 0 && vertical) left = sidebarWidth;
+    var panelOpen = ui.sidePanel.classList.contains('open');
+    var right = panelOpen ? Math.round(ui.sidePanel.getBoundingClientRect().width) : 0;
+    var overlayOpen = paletteOpen || workspaceModalOpen || chromeMenuOpen ||
+      findOpen || suggestionsVisible || panelOpen;
     var measuredTop = titlebarHeight + horizontalTabsHeight + toolbarHeight + bookmarksHeight;
-    var topChromeHeight = Math.round(viewportRect.top - shellRect.top);
+    var topChromeHeight = top;
     if (!(topChromeHeight > 0)) topChromeHeight = measuredTop;
-    var viewportLeft = Math.round(viewportRect.left - shellRect.left);
-    if (viewportLeft <= 0 && vertical) viewportLeft = sidebarWidth;
     var metrics = {
+      top: topChromeHeight,
+      left: left,
+      right: right,
+      overlayOpen: overlayOpen,
       layout: vertical ? 'vertical' : 'horizontal',
       topChromeHeight: topChromeHeight,
       sidebarWidth: sidebarWidth,
@@ -2407,8 +2436,8 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
       horizontalTabsHeight: horizontalTabsHeight,
       bookmarksBarHeight: bookmarksHeight,
       titlebarHeight: titlebarHeight,
-      viewportLeft: viewportLeft,
-      viewportTop: Math.round(viewportRect.top - shellRect.top),
+      viewportLeft: left,
+      viewportTop: top,
       viewportWidth: Math.round(viewportRect.width),
       viewportHeight: Math.round(viewportRect.height),
       zoomLevel: (typeof s.zoom_level === 'number' && isFinite(s.zoom_level)) ? s.zoom_level : 1,
@@ -2423,7 +2452,13 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
   }
 
   window.__rustomiumLayoutMetrics = function () {
-    return syncLayoutMetrics();
+    var metrics = syncLayoutMetrics();
+    return {
+      top: metrics.top,
+      left: metrics.left,
+      right: metrics.right,
+      overlayOpen: metrics.overlayOpen
+    };
   };
 
   function openPalette() {
@@ -2733,7 +2768,8 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
 
   function setChromeMenu(open) {
     chromeMenuOpen = Boolean(open);
-    ui.chromeMenu.hidden = !chromeMenuOpen;
+    ui.chromeMenu.classList.toggle('open', chromeMenuOpen);
+    ui.chromeMenu.setAttribute('aria-hidden', chromeMenuOpen ? 'false' : 'true');
     ui.btnMenu.setAttribute('aria-expanded', chromeMenuOpen ? 'true' : 'false');
     ui.btnMenu.classList.toggle('active', chromeMenuOpen);
   }
@@ -2771,7 +2807,8 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
   function openFindBar() {
     findOpen = true;
     findDismissed = false;
-    ui.findBar.hidden = false;
+    ui.findBar.classList.add('open');
+    ui.findBar.setAttribute('aria-hidden', 'false');
     setChromeMenu(false);
     if (state && state.find_query) ui.findInput.value = state.find_query;
     window.setTimeout(function () {
@@ -2783,7 +2820,8 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
   function closeFindBar() {
     findOpen = false;
     findDismissed = true;
-    ui.findBar.hidden = true;
+    ui.findBar.classList.remove('open');
+    ui.findBar.setAttribute('aria-hidden', 'true');
     ui.findCount.textContent = '';
     ui.findInput.value = '';
     window.clearTimeout(findTimer);
@@ -2960,9 +2998,15 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
       if (panelTarget) setChromeMenu(false);
     });
     document.addEventListener('click', function (event) {
-      if (!chromeMenuOpen) return;
-      if (ui.chromeMenu.contains(event.target) || ui.btnMenu.contains(event.target)) return;
-      setChromeMenu(false);
+      if (chromeMenuOpen && !ui.chromeMenu.contains(event.target) && !ui.btnMenu.contains(event.target)) {
+        setChromeMenu(false);
+      }
+      if (suggestionsVisible && !ui.omniboxForm.contains(event.target)) {
+        suggestionsVisible = false;
+        omniSelected = -1;
+        omniFocused = false;
+        renderSuggestions();
+      }
     });
 
     ui.findInput.addEventListener('input', function () {
