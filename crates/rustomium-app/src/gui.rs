@@ -1297,8 +1297,8 @@ impl GuiState {
 /// Returns an error when the window, shell webview, or GTK host container
 /// cannot be created.
 pub fn run(controller: AppController) -> anyhow::Result<()> {
-    configure_low_memory_pressure();
     let event_loop = EventLoop::new();
+    configure_low_memory_pressure();
     let window = Rc::new(create_window(&event_loop)?);
     let surface = WebViewSurface::new(&window)?;
     let metrics = Cell::new(WindowMetrics::current(&window));
