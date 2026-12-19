@@ -19,7 +19,7 @@ use rustomium_ui::{SidePanel, UiCommand, UiStateSnapshot, parse_command, seriali
 use tao::{
     event::{Event, StartCause, WindowEvent},
     event_loop::{ControlFlow, EventLoop},
-    window::{Window, WindowBuilder},
+    window::{Icon, Window, WindowBuilder},
 };
 use wry::{
     Rect, WebView, WebViewBuilder,
@@ -33,16 +33,19 @@ use crate::controller::AppController;
 const IDLE_CHECK_INTERVAL: Duration = Duration::from_secs(30);
 
 /// Height of the horizontal title bar.
-const TITLEBAR_HEIGHT: f64 = 32.0;
+const TITLEBAR_HEIGHT: f64 = 0.0;
 
 /// Height of the horizontal tab strip.
-const TABSTRIP_HEIGHT: f64 = 42.0;
+const TABSTRIP_HEIGHT: f64 = 40.0;
 
 /// Height of the main Chrome toolbar.
 const TOOLBAR_HEIGHT: f64 = 46.0;
 
 /// Height of the bookmarks bar.
-const BOOKMARKS_BAR_HEIGHT: f64 = 34.0;
+const BOOKMARKS_BAR_HEIGHT: f64 = 32.0;
+
+/// Embedded application logo used as the native window icon on every platform.
+const WINDOW_ICON_PNG: &[u8] = include_bytes!("../../../assets/rustomium-logo.png");
 
 /// Extra top inset that keeps the find bar visible above web content.
 const FIND_BAR_INSET: f64 = 52.0;
@@ -58,33 +61,134 @@ const SIDEBAR_WIDTH_NARROW: f64 = 172.0;
 /// Script injected into the shell that notifies Rust when modal overlays open.
 const MODAL_OBSERVER_SCRIPT: &str = r"
 (function () {
+  function hasOpenClass(id) {
+    var element = document.getElementById(id);
+    return Boolean(element && element.classList.contains('open'));
+  }
+  function isShown(id) {
+    var element = document.getElementById(id);
+    return Boolean(element && !element.hidden);
+  }
   function isModalOpen() {
-    var palette = document.getElementById('palette');
-    var workspace = document.getElementById('workspace-modal');
     return Boolean(
-      (palette && palette.classList.contains('open')) ||
-      (workspace && workspace.classList.contains('open'))
+      hasOpenClass('palette') ||
+      hasOpenClass('workspace-modal') ||
+      hasOpenClass('chrome-menu') ||
+      hasOpenClass('omnibox-suggestions') ||
+      hasOpenClass('suggestions') ||
+      isShown('chrome-menu') ||
+      isShown('omnibox-suggestions') ||
+      isShown('suggestions')
     );
   }
+  window.__rustomiumModalOpen = false;
+  function notify() {
+    var open = isModalOpen();
+    if (open === window.__rustomiumModalOpen) return;
+    window.__rustomiumModalOpen = open;
+    if (window.ipc && typeof window.ipc.postMessage === 'function') {
+      window.ipc.postMessage(JSON.stringify({
+        type: 'run_command_palette',
+        command_id: open ? '__rustomium_modal_open' : '__rustomium_modal_close'
+      }));
+    }
+  }
   window.addEventListener('DOMContentLoaded', function () {
-    window.__rustomiumModalOpen = isModalOpen();
+    notify();
     var observer = new MutationObserver(function () {
-      var open = isModalOpen();
-      if (open === window.__rustomiumModalOpen) return;
-      window.__rustomiumModalOpen = open;
-      if (window.ipc && typeof window.ipc.postMessage === 'function') {
-        window.ipc.postMessage(JSON.stringify({
-          type: 'run_command_palette',
-          command_id: open ? '__rustomium_modal_open' : '__rustomium_modal_close'
-        }));
-      }
+      notify();
     });
     observer.observe(document.body, {
       subtree: true,
       attributes: true,
-      attributeFilter: ['class']
+      attributeFilter: ['class', 'hidden']
     });
   });
+})();
+";
+
+/// Script injected into every child content `WebView` to forward browser shortcuts.
+const CONTENT_SHORTCUTS_SCRIPT: &str = r"
+(function () {
+  function send(command) {
+    if (window.ipc && typeof window.ipc.postMessage === 'function') {
+      window.ipc.postMessage(JSON.stringify(command));
+    }
+  }
+  function handleShortcut(event) {
+    var ctrl = event.ctrlKey || event.metaKey;
+    var key = String(event.key || '').toLowerCase();
+    var handled = true;
+    if (ctrl && !event.shiftKey && key === 't') {
+      send({ type: 'new_tab', url: null, incognito: false });
+    } else if (ctrl && !event.shiftKey && key === 'w') {
+      send({ type: 'run_command_palette', command_id: '__rustomium_close_active_tab' });
+    } else if (ctrl && event.shiftKey && key === 't') {
+      send({ type: 'reopen_closed_tab' });
+    } else if (ctrl && !event.shiftKey && key === 'k') {
+      send({ type: 'run_command_palette', command_id: '__rustomium_open_palette' });
+    } else if (ctrl && !event.shiftKey && key === 'l') {
+      send({ type: 'run_command_palette', command_id: '__rustomium_focus_omnibox' });
+    } else if (ctrl && !event.shiftKey && key === 'f') {
+      send({ type: 'run_command_palette', command_id: '__rustomium_open_find' });
+    } else if (ctrl && (key === '=' || key === '+' || event.code === 'Equal' || event.code === 'NumpadAdd')) {
+      send({ type: 'zoom_in' });
+    } else if (ctrl && (key === '-' || event.code === 'Minus' || event.code === 'NumpadSubtract')) {
+      send({ type: 'zoom_out' });
+    } else if (ctrl && (key === '0' || event.code === 'Digit0' || event.code === 'Numpad0')) {
+      send({ type: 'zoom_reset' });
+    } else if (key === 'f12' || event.code === 'F12') {
+      send({ type: 'toggle_dev_tools' });
+    } else {
+      handled = false;
+    }
+    if (handled) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+  window.addEventListener('keydown', handleShortcut, true);
+})();
+";
+
+/// Opens the shell command palette, reusing the shell's own Ctrl+K handler.
+const OPEN_PALETTE_SCRIPT: &str = r"
+(function () {
+  var palette = document.getElementById('palette');
+  if (palette && palette.classList.contains('open')) {
+    var input = document.getElementById('palette-input');
+    if (input) input.focus();
+    return;
+  }
+  document.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'k', ctrlKey: true, bubbles: true, cancelable: true
+  }));
+})();
+";
+
+/// Focuses and selects the shell Omnibox input.
+const FOCUS_OMNIBOX_SCRIPT: &str = r"
+(function () {
+  var input = document.getElementById('omnibox-input');
+  if (!input) return;
+  input.focus();
+  input.select();
+})();
+";
+
+/// Opens the shell find bar, reusing the shell's own Ctrl+F handler.
+const OPEN_FIND_SCRIPT: &str = r"
+(function () {
+  var bar = document.getElementById('find-bar');
+  var input = document.getElementById('find-input');
+  if (bar && !bar.hidden && input) {
+    input.focus();
+    input.select();
+    return;
+  }
+  document.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'f', ctrlKey: true, bubbles: true, cancelable: true
+  }));
 })();
 ";
 
@@ -266,7 +370,11 @@ impl WebViewSurface {
             let container = window
                 .default_vbox()
                 .ok_or_else(|| anyhow!("Rustomium window does not expose a GTK container"))?;
+            container.set_hexpand(true);
+            container.set_vexpand(true);
             let fixed = gtk::Fixed::new();
+            fixed.set_hexpand(true);
+            fixed.set_vexpand(true);
             container.pack_start(&fixed, true, true, 0);
             fixed.show_all();
             Ok(Self { fixed })
@@ -276,6 +384,20 @@ impl WebViewSurface {
         {
             let _ = window;
             Ok(Self {})
+        }
+    }
+
+    fn resize(&self, metrics: WindowMetrics) {
+        #[cfg(target_os = "linux")]
+        {
+            use gtk::prelude::WidgetExt;
+
+            self.fixed
+                .set_size_request(gtk_dimension(metrics.width), gtk_dimension(metrics.height));
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = metrics;
         }
     }
 
@@ -331,7 +453,7 @@ impl GuiState {
         }
     }
 
-    fn handle_ipc(&self, raw_json: &str) {
+    fn handle_ipc(self: &Rc<Self>, raw_json: &str) {
         let parsed = parse_command(raw_json);
         if let Ok(UiCommand::RunCommandPalette { command_id }) = &parsed {
             match command_id.as_str() {
@@ -343,6 +465,25 @@ impl GuiState {
                 "__rustomium_modal_close" => {
                     self.modal_open.set(false);
                     self.sync();
+                    return;
+                }
+                "__rustomium_open_palette" => {
+                    self.evaluate_on_shell(OPEN_PALETTE_SCRIPT, "open_palette");
+                    return;
+                }
+                "__rustomium_focus_omnibox" => {
+                    self.evaluate_on_shell(FOCUS_OMNIBOX_SCRIPT, "focus_omnibox");
+                    return;
+                }
+                "__rustomium_open_find" => {
+                    self.evaluate_on_shell(OPEN_FIND_SCRIPT, "open_find");
+                    return;
+                }
+                "__rustomium_close_active_tab" => {
+                    let active_tab = self.controller.borrow().active_tab_id();
+                    if let Some(tab_id) = active_tab {
+                        self.execute_command(&UiCommand::CloseTab { tab_id });
+                    }
                     return;
                 }
                 _ => {}
@@ -365,10 +506,41 @@ impl GuiState {
         }
     }
 
-    fn sync(&self) {
+    fn execute_command(self: &Rc<Self>, command: &UiCommand) {
+        let result = self
+            .controller
+            .borrow_mut()
+            .handle_ui_command(command.clone());
+        match result {
+            Ok(snapshot) => match serialize_snapshot(&snapshot) {
+                Ok(snapshot_json) => {
+                    self.push_snapshot_json(&snapshot_json);
+                    self.sync();
+                    self.apply_command_effects(command, &snapshot);
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "failed to serialize UI snapshot for shell");
+                }
+            },
+            Err(error) => {
+                tracing::error!(%error, "failed to handle webview IPC command");
+            }
+        }
+    }
+
+    fn evaluate_on_shell(&self, script: &str, action: &str) {
+        if let Some(shell) = self.shell.borrow().as_ref()
+            && let Err(error) = shell.evaluate_script(script)
+        {
+            tracing::warn!(%error, action, "failed to evaluate shell webview script");
+        }
+    }
+
+    fn sync(self: &Rc<Self>) {
         let snapshot = self.controller.borrow().snapshot();
         let metrics = self.metrics.get();
 
+        self.surface.resize(metrics);
         if let Some(shell) = self.shell.borrow().as_ref()
             && let Err(error) = shell.set_bounds(full_window_rect(metrics))
         {
@@ -376,7 +548,8 @@ impl GuiState {
         }
 
         let layout = ContentLayout::from_snapshot(&snapshot, metrics);
-        let hide_content = self.modal_open.get() || snapshot.open_panel != SidePanel::None;
+        let hide_content =
+            self.modal_open.get() || self.controller.borrow().active_content_url().is_none();
 
         let mut live_urls: HashMap<TabId, String> = HashMap::new();
         let mut visible: Vec<(TabId, String, Rect)> = Vec::new();
@@ -429,6 +602,9 @@ impl GuiState {
                     if let Err(error) = webview.set_visible(true) {
                         tracing::warn!(%error, "failed to show content webview");
                     }
+                    if let Err(error) = webview.zoom(snapshot.zoom_level) {
+                        tracing::warn!(%error, "failed to apply zoom to content webview");
+                    }
                 }
                 continue;
             }
@@ -445,7 +621,7 @@ impl GuiState {
     }
 
     fn create_content_view(
-        &self,
+        self: &Rc<Self>,
         url: &str,
         rect: Rect,
         snapshot: &UiStateSnapshot,
@@ -453,10 +629,15 @@ impl GuiState {
         let slot: ContentSlot = Rc::new(RefCell::new(None));
         let weak_slot = Rc::downgrade(&slot);
         let navigation_controller = Rc::clone(&self.controller);
+        let ipc_state = Rc::clone(self);
 
         let builder = WebViewBuilder::new()
             .with_url(url)
             .with_bounds(rect)
+            .with_initialization_script(CONTENT_SHORTCUTS_SCRIPT)
+            .with_ipc_handler(move |request: Request<String>| {
+                ipc_state.handle_ipc(request.body().as_str());
+            })
             .with_navigation_handler(move |navigated_url: String| {
                 let bundle = navigation_controller
                     .borrow()
@@ -632,10 +813,18 @@ impl GuiState {
 /// cannot be created.
 pub fn run(controller: AppController) -> anyhow::Result<()> {
     let event_loop = EventLoop::new();
+    let window_icon = match load_window_icon() {
+        Ok(icon) => Some(icon),
+        Err(error) => {
+            tracing::warn!(%error, "failed to load application window icon");
+            None
+        }
+    };
     let window = Rc::new(
         WindowBuilder::new()
             .with_title("Rustomium")
             .with_inner_size(LogicalSize::new(1280.0, 860.0))
+            .with_window_icon(window_icon)
             .build(&event_loop)
             .map_err(|error| anyhow!("failed to create Rustomium window: {error}"))?,
     );
@@ -696,6 +885,19 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
                 state.sync();
             }
             Event::WindowEvent {
+                event:
+                    WindowEvent::ScaleFactorChanged {
+                        scale_factor,
+                        new_inner_size,
+                    },
+                ..
+            } => {
+                state
+                    .metrics
+                    .set(WindowMetrics::from_physical(*new_inner_size, scale_factor));
+                state.sync();
+            }
+            Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
             } => {
@@ -710,6 +912,99 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
         }
         *control_flow = ControlFlow::WaitUntil(next_idle_check);
     })
+}
+
+#[cfg(target_os = "linux")]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "GTK widget sizes are i32 logical pixels sized by the window metrics"
+)]
+fn gtk_dimension(value: f64) -> i32 {
+    value.max(1.0).round() as i32
+}
+
+/// Decodes the embedded PNG logo into a platform window icon.
+fn load_window_icon() -> anyhow::Result<Icon> {
+    let mut decoder = png::Decoder::new(WINDOW_ICON_PNG);
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder
+        .read_info()
+        .map_err(|error| anyhow!("failed to decode embedded window icon PNG: {error}"))?;
+    let mut buffer = vec![0; reader.output_buffer_size()];
+    let frame_info = reader
+        .next_frame(&mut buffer)
+        .map_err(|error| anyhow!("failed to decode embedded window icon frame: {error}"))?;
+    let pixels = &buffer[..frame_info.buffer_size()];
+    let rgba = png_pixels_to_rgba(
+        pixels,
+        frame_info.color_type,
+        frame_info.width,
+        frame_info.height,
+    )?;
+    Icon::from_rgba(rgba, frame_info.width, frame_info.height)
+        .map_err(|error| anyhow!("invalid embedded window icon RGBA pixels: {error}"))
+}
+
+fn png_pixels_to_rgba(
+    pixels: &[u8],
+    color_type: png::ColorType,
+    width: u32,
+    height: u32,
+) -> anyhow::Result<Vec<u8>> {
+    let width = usize::try_from(width)
+        .map_err(|_| anyhow!("embedded window icon width does not fit in memory"))?;
+    let height = usize::try_from(height)
+        .map_err(|_| anyhow!("embedded window icon height does not fit in memory"))?;
+    let pixel_count = width
+        .checked_mul(height)
+        .ok_or_else(|| anyhow!("embedded window icon dimensions overflow"))?;
+    let rgba_len = pixel_count
+        .checked_mul(4)
+        .ok_or_else(|| anyhow!("embedded window icon RGBA size overflows"))?;
+    let mut rgba = Vec::with_capacity(rgba_len);
+    match color_type {
+        png::ColorType::Rgba => {
+            anyhow::ensure!(
+                pixels.len() == rgba_len,
+                "embedded window icon RGBA data has unexpected length"
+            );
+            rgba.extend_from_slice(pixels);
+        }
+        png::ColorType::Rgb => {
+            anyhow::ensure!(
+                pixels.len() == pixel_count * 3,
+                "embedded window icon RGB data has unexpected length"
+            );
+            let (pixels, _remainder) = pixels.as_chunks::<3>();
+            for pixel in pixels {
+                rgba.extend_from_slice(pixel);
+                rgba.push(u8::MAX);
+            }
+        }
+        png::ColorType::Grayscale => {
+            anyhow::ensure!(
+                pixels.len() == pixel_count,
+                "embedded window icon grayscale data has unexpected length"
+            );
+            for &gray in pixels {
+                rgba.extend_from_slice(&[gray, gray, gray, u8::MAX]);
+            }
+        }
+        png::ColorType::GrayscaleAlpha => {
+            anyhow::ensure!(
+                pixels.len() == pixel_count * 2,
+                "embedded window icon grayscale-alpha data has unexpected length"
+            );
+            let (pixels, _remainder) = pixels.as_chunks::<2>();
+            for &[gray, alpha] in pixels {
+                rgba.extend_from_slice(&[gray, gray, gray, alpha]);
+            }
+        }
+        png::ColorType::Indexed => {
+            anyhow::bail!("embedded window icon PNG palette was not expanded to RGB");
+        }
+    }
+    Ok(rgba)
 }
 
 fn reader_mode_script(enabled: bool) -> String {
