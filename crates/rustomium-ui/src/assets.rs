@@ -841,7 +841,10 @@ mod tests {
             "document.querySelector('#chrome-menu.open')",
             "document.querySelector('#omnibox-suggestions.open')",
             "type: 'run_command_palette'",
-            "command_id: open ? '__rustomium_modal_open' : '__rustomium_modal_close'",
+            "notify('modal', modalOpen, '__rustomium_modal_open', '__rustomium_modal_close')",
+            "notify('menu', menuOpen, '__rustomium_menu_open', '__rustomium_menu_close')",
+            "'__rustomium_suggestions_open'",
+            "'__rustomium_suggestions_close'",
         ] {
             assert!(
                 CHROME_SHELL_HTML.contains(snippet),
@@ -864,6 +867,32 @@ mod tests {
             assert!(
                 shell_function_slice(function).contains("syncOverlayState();"),
                 "{function} must call syncOverlayState()"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_never_draws_placeholder_card_over_external_pages() {
+        assert!(!CHROME_SHELL_HTML.contains("page-card"));
+        assert!(CHROME_SHELL_HTML.contains("function isExternalUrl(url)"));
+        assert!(CHROME_SHELL_HTML.contains("return value === 'rustomium://newtab';"));
+        assert!(CHROME_SHELL_HTML.contains(".viewport.is-external { background: transparent; }"));
+        let viewport = shell_function_slice("renderViewport");
+        assert!(viewport.contains("if (isNewTabUrl(url)) {"));
+        assert!(viewport.contains("renderNewTabPage();"));
+        assert!(viewport.contains("ui.viewport.replaceChildren();"));
+        assert!(viewport.contains("ui.viewport.classList.toggle('is-external', isExternalUrl(url));"));
+    }
+
+    #[test]
+    fn shell_chrome_menu_docks_as_right_drawer() {
+        for snippet in [
+            "position: fixed; right: 0; top: var(--top-chrome-h); width: 280px; bottom: 0;",
+            ".chrome-menu.open { display: block; }",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing docked chrome menu style: {snippet}"
             );
         }
     }

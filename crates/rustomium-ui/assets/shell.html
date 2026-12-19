@@ -494,12 +494,13 @@
   .menu-btn { position: relative; }
   .menu-dots { font-size: 19px; line-height: 1; font-weight: 600; transform: translateY(-1px); }
   .chrome-menu {
-    position: absolute; top: calc(100% + 6px); right: 10px; z-index: 60;
+    position: fixed; right: 0; top: var(--top-chrome-h); width: 280px; bottom: 0; z-index: 60;
     display: none;
-    width: 274px; max-height: 76vh; overflow-y: auto;
-    padding: 6px;
-    border-radius: 12px;
+    overflow-y: auto;
+    padding: 8px;
+    border-radius: 12px 0 0 12px;
     border: 1px solid var(--border-strong);
+    border-right: 0;
     background: var(--bg-elevated);
     backdrop-filter: blur(24px) saturate(150%);
     -webkit-backdrop-filter: blur(24px) saturate(150%);
@@ -569,6 +570,7 @@
     padding: 28px;
     background: var(--content-bg);
   }
+  .viewport.is-external { background: transparent; }
 
   .ntp {
     display: flex; flex-direction: column; align-items: center;
@@ -644,51 +646,6 @@
   }
   .find-bar input:focus { border-color: var(--border-accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .find-count { min-width: 54px; text-align: center; color: var(--text-faint); font-size: 11px; white-space: nowrap; }
-
-  .page-card {
-    width: min(740px, 100%);
-    display: flex; flex-direction: column; align-items: center; gap: 14px;
-    padding: 38px 30px;
-    border-radius: 24px;
-    border: 1px solid var(--border);
-    background: var(--bg-elevated);
-    backdrop-filter: blur(24px) saturate(140%);
-    -webkit-backdrop-filter: blur(24px) saturate(140%);
-    box-shadow: var(--shadow-lg);
-  }
-  .page-logo {
-    width: 58px; height: 58px; border-radius: 18px;
-    display: grid; place-items: center;
-    font-size: 25px; font-weight: 800; color: var(--accent-contrast);
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    box-shadow: 0 10px 30px var(--accent-soft);
-  }
-  .page-eyebrow {
-    font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase;
-    color: var(--text-faint);
-  }
-  .page-title {
-    margin: 0; max-width: 100%;
-    font-size: 22px; font-weight: 650; letter-spacing: -0.02em;
-    overflow-wrap: anywhere; text-align: center;
-  }
-  .page-url {
-    max-width: 100%; color: var(--text-muted);
-    font-family: var(--font-mono); font-size: 12px;
-    overflow-wrap: anywhere; text-align: center;
-  }
-  .page-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-  .chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 10px; border-radius: var(--radius-pill);
-    border: 1px solid var(--border); background: var(--surface);
-    color: var(--text-muted); font-size: 11.5px;
-  }
-  .chip .icon { width: 13px; height: 13px; }
-  .chip.good { color: var(--success); border-color: var(--success-border); background: var(--success-soft); }
-  .chip.accent { color: var(--accent-strong); border-color: var(--border-accent); background: var(--accent-soft); }
-  .page-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 4px; }
-  .page-tip { color: var(--text-faint); font-size: 11.5px; }
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
@@ -948,7 +905,6 @@
     .omnibox-chip { padding: 0 5px; }
     .ntp-shortcuts { grid-template-columns: repeat(3, minmax(68px, 88px)); }
     .ntp-logo-text { font-size: 28px; }
-    .page-card { padding: 26px 18px; }
     .find-bar { left: 10px; right: 10px; }
     .find-bar input { flex: 1; width: auto; min-width: 0; }
   }
@@ -1424,20 +1380,38 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     }
   }
 
+  var overlayState = {
+    modal: false,
+    menu: false,
+    suggestions: false
+  };
+
   function syncOverlayState() {
-    var open = Boolean(
-      document.querySelector('#palette.open') ||
-      document.querySelector('#workspace-modal.open') ||
-      document.querySelector('#chrome-menu.open') ||
-      document.querySelector('#omnibox-suggestions.open')
-    );
-    var command = {
-      type: 'run_command_palette',
-      command_id: open ? '__rustomium_modal_open' : '__rustomium_modal_close'
-    };
-    if (window.ipc && typeof window.ipc.postMessage === 'function') {
-      window.ipc.postMessage(JSON.stringify(command));
+    function notify(key, open, openCommand, closeCommand) {
+      if (overlayState[key] === open) return;
+      overlayState[key] = open;
+      var command = {
+        type: 'run_command_palette',
+        command_id: open ? openCommand : closeCommand
+      };
+      if (window.ipc && typeof window.ipc.postMessage === 'function') {
+        window.ipc.postMessage(JSON.stringify(command));
+      }
     }
+    var modalOpen = Boolean(
+      document.querySelector('#palette.open') ||
+      document.querySelector('#workspace-modal.open')
+    );
+    var menuOpen = Boolean(document.querySelector('#chrome-menu.open'));
+    var suggestionsOpen = Boolean(document.querySelector('#omnibox-suggestions.open'));
+    notify('modal', modalOpen, '__rustomium_modal_open', '__rustomium_modal_close');
+    notify('menu', menuOpen, '__rustomium_menu_open', '__rustomium_menu_close');
+    notify(
+      'suggestions',
+      suggestionsOpen,
+      '__rustomium_suggestions_open',
+      '__rustomium_suggestions_close'
+    );
   }
 
   function safeColor(color) {
@@ -1468,7 +1442,11 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
   function isNewTabUrl(url) {
     var value = String(url || '').trim();
     if (!value) return true;
-    return value === 'rustomium://newtab' || value === 'chrome://newtab' || value === 'about:blank';
+    return value === 'rustomium://newtab';
+  }
+
+  function isExternalUrl(url) {
+    return /^https?:\/\//i.test(String(url || '').trim());
   }
 
   function sourceLabel(source) {
@@ -1965,39 +1943,14 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     }
     var url = s.active_url || (active && active.url) || '';
     if (isNewTabUrl(url)) {
+      ui.viewport.classList.remove('is-external');
       renderNewTabPage();
       return;
     }
-    var title = s.active_title || (active && active.title) || 'New Tab';
-    var workspace = null;
-    (s.workspaces || []).forEach(function (ws) {
-      if (ws.id === s.active_workspace_id) workspace = ws;
-    });
-    var shield = s.shield || {};
-    var ram = s.ram || {};
-    var chips = h('div', { class: 'page-chips' },
-      workspace ? h('span', { class: 'chip accent' }, icon('workspace', 13), h('span', { text: workspace.name })) : null,
-      h('span', { class: 'chip' + (shield.enabled ? ' good' : '') }, icon('shield', 13), h('span', { text: (shield.total_blocked || 0) + ' blocked' })),
-      h('span', { class: 'chip' }, icon('ram', 13), h('span', { text: (ram.suspended_tabs || 0) + ' suspended \u00b7 ' + (ram.estimated_saved_mb || 0) + ' MB saved' })),
-      s.incognito ? h('span', { class: 'chip' }, icon('incognito', 13), h('span', { text: 'Incognito' })) : null,
-      s.reader_mode ? h('span', { class: 'chip accent' }, icon('reader', 13), h('span', { text: 'Reader Mode' })) : null
-    );
-    var zoom = (typeof s.zoom_level === 'number' && isFinite(s.zoom_level)) ? s.zoom_level : 1;
-    var card = h('div', { class: 'page-card' },
-      h('div', { class: 'page-logo', text: 'R', 'aria-hidden': 'true' }),
-      h('span', { class: 'page-eyebrow', text: (s.tab_layout === 'vertical' ? 'Vertical tabs' : 'Horizontal tabs') + ' \u00b7 ' + (s.profile_name || 'Default') + ' \u00b7 ' + Math.round(zoom * 100) + '%' }),
-      h('h1', { class: 'page-title', text: title }),
-      h('div', { class: 'page-url', text: url }),
-      chips,
-      h('div', { class: 'page-actions' },
-        h('button', { class: 'btn primary', type: 'button', onclick: openPanelClick('ai') }, icon('sparkles', 15), h('span', { text: 'Summarize with AI' })),
-        h('button', { class: 'btn', type: 'button', onclick: openPanelClick('bookmarks') }, icon('bookmark', 15), h('span', { text: 'Bookmarks' })),
-        h('button', { class: 'btn', type: 'button', onclick: function () { post({ type: 'reload' }); } }, icon('reload', 15), h('span', { text: 'Reload' })),
-        h('button', { class: 'btn', type: 'button', onclick: openPalette }, icon('palette', 15), h('span', { text: 'Commands' }))
-      ),
-      h('span', { class: 'page-tip', text: 'Press Ctrl+K to search tabs, workspaces, and commands' })
-    );
-    ui.viewport.replaceChildren(card);
+    // External pages are rendered by the native content WebView. Keep the shell
+    // viewport empty and transparent so the live website stays visible.
+    ui.viewport.replaceChildren();
+    ui.viewport.classList.toggle('is-external', isExternalUrl(url));
   }
 
   function emptyState(iconName, title, description) {
