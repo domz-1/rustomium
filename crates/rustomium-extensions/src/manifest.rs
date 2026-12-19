@@ -1,9 +1,11 @@
 //! Chrome Manifest V2 / V3 (`manifest.json`) unpacked extension loader.
 
 use std::fs;
+use std::io::{self, Cursor};
 use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
+use zip::ZipArchive;
 
 use crate::error::ExtensionError;
 use crate::matcher::MatchPattern;
@@ -169,4 +171,99 @@ pub fn parse_chrome_extension_dir(dir: &Path) -> Result<Vec<UserScript>, Extensi
     }
 
     Ok(results)
+}
+
+/// Returns `true` when `candidate` is a valid 32-character Chrome extension id (`a..=p`).
+#[must_use]
+pub fn is_chrome_extension_id(candidate: &str) -> bool {
+    candidate.len() == 32 && candidate.bytes().all(|byte| matches!(byte, b'a'..=b'p'))
+}
+
+/// Extracts a 32-character Chrome extension identifier from a Chrome Web Store
+/// URL (`https://chromewebstore.google.com/detail/<slug>/<id>`) or raw id string.
+///
+/// # Errors
+///
+/// Returns [`ExtensionError::LoadFailed`] when no valid 32-character extension
+/// id can be extracted.
+pub fn parse_chrome_web_store_id(url_or_id: &str) -> Result<String, ExtensionError> {
+    let trimmed = url_or_id.trim();
+    if is_chrome_extension_id(trimmed) {
+        return Ok(trimmed.to_owned());
+    }
+    if let Ok(parsed) = url::Url::parse(trimmed)
+        && let Some(segments) = parsed.path_segments()
+    {
+        for segment in segments.rev() {
+            if is_chrome_extension_id(segment) {
+                return Ok(segment.to_owned());
+            }
+        }
+    }
+    Err(ExtensionError::LoadFailed {
+        path: trimmed.to_owned(),
+        message: String::from(
+            "expected a Chrome Web Store URL (chromewebstore.google.com/detail/.../<32-char-id>) or 32-char extension ID",
+        ),
+    })
+}
+
+/// Builds the official Chrome Web Store CRX3 download URL for `extension_id`.
+#[must_use]
+pub fn chrome_web_store_crx_url(extension_id: &str) -> String {
+    format!(
+        "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=131.0.0.0&acceptformat=crx2,crx3&x=id%3D{extension_id}%26uc"
+    )
+}
+
+/// Extracts a Chrome CRX2/CRX3 package (or raw ZIP archive) into `dest_dir`
+/// while rejecting zip-slip path traversal entries.
+///
+/// # Errors
+///
+/// Returns [`ExtensionError`] when no ZIP payload is found inside `crx_bytes`
+/// or extraction fails.
+pub fn extract_crx_to_dir(crx_bytes: &[u8], dest_dir: &Path) -> Result<(), ExtensionError> {
+    const ZIP_LOCAL_HEADER: &[u8; 4] = b"PK\x03\x04";
+    let zip_offset = crx_bytes
+        .windows(ZIP_LOCAL_HEADER.len())
+        .position(|window| window == ZIP_LOCAL_HEADER)
+        .ok_or_else(|| ExtensionError::LoadFailed {
+            path: dest_dir.display().to_string(),
+            message: String::from("CRX payload does not contain a valid ZIP archive"),
+        })?;
+
+    let mut archive = ZipArchive::new(Cursor::new(&crx_bytes[zip_offset..])).map_err(|error| {
+        ExtensionError::LoadFailed {
+            path: dest_dir.display().to_string(),
+            message: format!("failed to open CRX zip archive: {error}"),
+        }
+    })?;
+
+    fs::create_dir_all(dest_dir)?;
+
+    for index in 0..archive.len() {
+        let mut entry = archive
+            .by_index(index)
+            .map_err(|error| ExtensionError::LoadFailed {
+                path: dest_dir.display().to_string(),
+                message: format!("failed to read CRX zip entry #{index}: {error}"),
+            })?;
+
+        let Some(rel_path) = entry.enclosed_name() else {
+            continue;
+        };
+        let out_path = dest_dir.join(rel_path);
+        if entry.is_dir() {
+            fs::create_dir_all(&out_path)?;
+        } else {
+            if let Some(parent) = out_path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let mut out_file = fs::File::create(&out_path)?;
+            io::copy(&mut entry, &mut out_file)?;
+        }
+    }
+
+    Ok(())
 }

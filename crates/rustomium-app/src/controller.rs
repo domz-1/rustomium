@@ -8,8 +8,11 @@ use rustomium_cdp::{
     BrowserVersion, CdpBackend, DomNodeSummary, EvaluateResult, NavigateResult, TargetInfo,
 };
 use rustomium_core::{OmniboxResolver, ProfileConfig, TabId, TabLayout, WorkspaceId};
-use rustomium_extensions::{ExtensionRegistry, RunAt};
-use rustomium_net::ShieldDecision;
+use rustomium_extensions::{
+    ExtensionRegistry, RunAt, chrome_web_store_crx_url, extract_crx_to_dir,
+    parse_chrome_web_store_id,
+};
+use rustomium_net::{NetClient, ShieldDecision};
 use rustomium_shield::ShieldEngine;
 use rustomium_storage::{BrowserStore, SavedTab};
 use rustomium_tabs::{TabManager, now_unix_timestamp};
@@ -253,6 +256,7 @@ impl AppController {
             | UiCommand::PrintPage
             | UiCommand::SavePage
             | UiCommand::InstallChromeExtension { .. }
+            | UiCommand::InstallChromeWebStore { .. }
             | UiCommand::InstallUserscript { .. }
             | UiCommand::ToggleExtension { .. }
             | UiCommand::RemoveExtension { .. } => {}
@@ -322,6 +326,9 @@ impl AppController {
                         format!("failed to load Chrome extension from `{dir_path}`")
                     })?;
                 tracing::info!(count = ids.len(), dir = %dir_path, "loaded unpacked Chrome extension");
+            }
+            UiCommand::InstallChromeWebStore { url_or_id } => {
+                self.install_chrome_web_store(url_or_id)?;
             }
             UiCommand::InstallUserscript { source } => {
                 let id = self
@@ -632,6 +639,43 @@ impl AppController {
                 matches_count: ext.matches.len(),
             })
             .collect()
+    }
+
+    fn install_chrome_web_store(&mut self, url_or_id: &str) -> anyhow::Result<()> {
+        let ext_id = parse_chrome_web_store_id(url_or_id)
+            .context("invalid Chrome Web Store URL or extension ID")?;
+        let crx_url = chrome_web_store_crx_url(&ext_id);
+
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .context("failed to initialize tokio runtime for CRX download")?;
+        let client = NetClient::new(ShieldEngine::empty())
+            .context("failed to initialize network client for CRX download")?;
+        let response = rt
+            .block_on(client.fetch(&crx_url, None))
+            .with_context(|| format!("failed to download CRX3 for extension `{ext_id}`"))?;
+        if response.status >= 400 {
+            anyhow::bail!(
+                "Chrome Web Store returned HTTP {} for extension `{ext_id}`",
+                response.status
+            );
+        }
+
+        let base_dir = self
+            .profile
+            .data_dir
+            .clone()
+            .unwrap_or_else(|| std::env::temp_dir().join("rustomium-incognito"));
+        let dest_dir = base_dir.join("extensions").join(&ext_id);
+        extract_crx_to_dir(&response.body, &dest_dir)
+            .with_context(|| format!("failed to extract CRX3 for `{ext_id}`"))?;
+        let ids = self
+            .extensions
+            .load_chrome_extension_dir(&dest_dir)
+            .with_context(|| format!("failed to load extracted extension `{ext_id}`"))?;
+        tracing::info!(%ext_id, count = ids.len(), "installed Chrome Web Store extension");
+        Ok(())
     }
 
     /// Saves non-incognito open tabs as the profile session when persistence is enabled.

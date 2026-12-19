@@ -31,7 +31,10 @@ mod registry;
 mod userscript;
 
 pub use error::ExtensionError;
-pub use manifest::parse_chrome_extension_dir;
+pub use manifest::{
+    chrome_web_store_crx_url, extract_crx_to_dir, is_chrome_extension_id,
+    parse_chrome_extension_dir, parse_chrome_web_store_id,
+};
 pub use matcher::MatchPattern;
 pub use registry::{ExtensionRegistry, PageInjection};
 pub use userscript::{RunAt, UserScript, parse_userscript};

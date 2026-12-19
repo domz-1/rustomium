@@ -244,6 +244,38 @@ const CONTENT_SHORTCUTS_SCRIPT: &str = r#"
   }
   window.addEventListener('DOMContentLoaded', notifyFavicon);
   window.addEventListener('load', notifyFavicon);
+
+  function syncChromeWebStoreButton() {
+    try {
+      var id = 'rustomium-cws-install-btn';
+      var existing = document.getElementById(id);
+      var isDetail = location.hostname === 'chromewebstore.google.com' && /\/detail\//.test(location.pathname);
+      if (!isDetail) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (existing) return;
+      var btn = document.createElement('button');
+      btn.id = id;
+      btn.type = 'button';
+      btn.textContent = 'Add to Rustomium';
+      btn.style.cssText = 'position:fixed;right:24px;bottom:24px;z-index:2147483647;padding:12px 20px;border:0;border-radius:9999px;background:#1a73e8;color:#fff;font:600 14px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.35);cursor:pointer;';
+      btn.addEventListener('click', function () {
+        btn.textContent = 'Installing...';
+        btn.disabled = true;
+        send({ type: 'install_chrome_web_store', url_or_id: location.href });
+        setTimeout(function () {
+          btn.textContent = 'Added to Rustomium';
+          btn.style.background = '#188038';
+        }, 1200);
+      });
+      (document.body || document.documentElement).appendChild(btn);
+    } catch (error) {}
+  }
+  window.addEventListener('DOMContentLoaded', syncChromeWebStoreButton);
+  window.addEventListener('load', syncChromeWebStoreButton);
+  window.addEventListener('popstate', syncChromeWebStoreButton);
+  setInterval(syncChromeWebStoreButton, 1500);
 })();
 "#;
 
@@ -1216,6 +1248,7 @@ impl GuiState {
                 self.load_active_url(snapshot, &snapshot.active_url);
             }
             UiCommand::InstallChromeExtension { .. }
+            | UiCommand::InstallChromeWebStore { .. }
             | UiCommand::InstallUserscript { .. }
             | UiCommand::ToggleExtension { .. } => {
                 let bundle = self.controller.borrow().injections_for_active_tab();

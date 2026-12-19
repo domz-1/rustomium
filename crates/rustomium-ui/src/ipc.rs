@@ -157,6 +157,11 @@ pub enum UiCommand {
         /// Local filesystem path to the unpacked extension directory.
         dir_path: String,
     },
+    /// Downloads and installs an extension directly from the Chrome Web Store.
+    InstallChromeWebStore {
+        /// Chrome Web Store URL (`chromewebstore.google.com/detail/.../<id>`) or 32-char id.
+        url_or_id: String,
+    },
     /// Installs a `// ==UserScript==` directly from source text.
     InstallUserscript {
         /// Raw userscript source including metadata header.

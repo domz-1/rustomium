@@ -38,6 +38,7 @@ dirs = "5.0"
 tao = "0.30"
 wry = { version = "0.47", features = ["devtools"] }
 png = "0.17"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
 rustomium-core = { path = "crates/rustomium-core" }
 rustomium-storage = { path = "crates/rustomium-storage" }
 rustomium-shield = { path = "crates/rustomium-shield" }
