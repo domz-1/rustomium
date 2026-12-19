@@ -1,0 +1,12 @@
+[package]
+name = "rustomium-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Rustomium desktop browser GUI and headless CLI application."
+
+[lints]
+workspace = true
+
+[dependencies]

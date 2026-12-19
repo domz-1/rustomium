@@ -1,22 +1,23 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/rustium-url",
-    "crates/rustium-net",
-    "crates/rustium-dom",
-    "crates/rustium-css",
-    "crates/rustium-layout",
-    "crates/rustium-paint",
-    "crates/rustium-js",
-    "crates/rustium-cdp",
-    "crates/rustium-browser",
+    "crates/rustomium-core",
+    "crates/rustomium-storage",
+    "crates/rustomium-shield",
+    "crates/rustomium-tabs",
+    "crates/rustomium-net",
+    "crates/rustomium-extensions",
+    "crates/rustomium-ai",
+    "crates/rustomium-cdp",
+    "crates/rustomium-ui",
+    "crates/rustomium-app",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/domz-1/rustium"
+repository = "https://github.com/domz-1/rustomium"
 authors = ["domz-1"]
 
 [workspace.dependencies]
@@ -27,24 +28,24 @@ serde_json = "1.0"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 url = "2.5"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "gzip", "deflate"] }
-html5ever = "0.29"
-markup5ever_rcdom = "0.5"
-cssparser = "0.34"
-taffy = "0.7"
-tiny-skia = "0.11"
-boa_engine = "0.20"
+uuid = { version = "1.11", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+tokio = { version = "1.42", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util", "fs"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip", "deflate", "stream"] }
 clap = { version = "4.5", features = ["derive"] }
-winit = "0.30"
-softbuffer = "0.4"
-rustium-url = { path = "crates/rustium-url" }
-rustium-net = { path = "crates/rustium-net" }
-rustium-dom = { path = "crates/rustium-dom" }
-rustium-css = { path = "crates/rustium-css" }
-rustium-layout = { path = "crates/rustium-layout" }
-rustium-paint = { path = "crates/rustium-paint" }
-rustium-js = { path = "crates/rustium-js" }
-rustium-cdp = { path = "crates/rustium-cdp" }
+dirs = "5.0"
+tao = "0.30"
+wry = "0.47"
+rustomium-core = { path = "crates/rustomium-core" }
+rustomium-storage = { path = "crates/rustomium-storage" }
+rustomium-shield = { path = "crates/rustomium-shield" }
+rustomium-tabs = { path = "crates/rustomium-tabs" }
+rustomium-net = { path = "crates/rustomium-net" }
+rustomium-extensions = { path = "crates/rustomium-extensions" }
+rustomium-ai = { path = "crates/rustomium-ai" }
+rustomium-cdp = { path = "crates/rustomium-cdp" }
+rustomium-ui = { path = "crates/rustomium-ui" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

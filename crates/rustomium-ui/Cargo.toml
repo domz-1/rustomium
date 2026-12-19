@@ -1,0 +1,12 @@
+[package]
+name = "rustomium-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Modern Rustomium browser chrome UI assets and typed IPC protocol."
+
+[lints]
+workspace = true
+
+[dependencies]

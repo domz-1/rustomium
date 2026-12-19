@@ -1,0 +1,12 @@
+[package]
+name = "rustomium-shield"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "High-speed Rust ad/tracker blocker and HTTPS upgrader."
+
+[lints]
+workspace = true
+
+[dependencies]

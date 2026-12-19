@@ -1,28 +1,30 @@
-# Rustium Architecture
+# Rustomium Architecture
 
-Rustium mirrors Chromium's layered separation as a Rust Cargo workspace with `#![forbid(unsafe_code)]` enforced at the workspace root.
-
-## Rendering Pipeline
+Rustomium separates **web content rendering** (delegated to a native high-compatibility WebView via `wry`/`tao`) from **browser intelligence, memory management, networking, storage, privacy, extensions, AI, and UI orchestration** (100% safe Rust, `#![forbid(unsafe_code)]`).
 
 ```text
-URL input
-  └─▶ rustium-url      (parse & resolve URLs)
-        └─▶ rustium-net      (fetch bytes, status, MIME type, headers)
-              └─▶ rustium-dom      (parse HTML5 into DOM tree)
-                    ├─▶ rustium-js       (execute scripts with DOM hooks)
-                    └─▶ rustium-css      (extract stylesheets, match selectors, cascade)
-                          └─▶ rustium-layout   (compute box geometry)
-                                └─▶ rustium-paint    (build display list, rasterize RGBA buffer)
-                                      └─▶ rustium-browser  (display in winit window or dump headless)
+┌────────────────────────────────────────────────────────────────────┐
+│                    rustomium-app (GUI + CLI)                       │
+│   tao Window + wry Chrome Shell WebView + Tab Content WebViews     │
+└───────────────────────────────┬────────────────────────────────────┘
+                                │ Typed JSON IPC (rustomium-ui)
+     ┌──────────────────────────┼──────────────────────────┐
+     ▼                          ▼                          ▼
+rustomium-tabs           rustomium-shield           rustomium-storage
+(Workspaces, Split,      (Ad/Tracker Blocker,       (SQLite: History,
+ RAM Auto-Suspend)        HTTPS Upgrade)             Bookmarks, Sessions,
+                                                     Downloads, Profiles)
+     │                          │                          │
+     ▼                          ▼                          ▼
+rustomium-extensions      rustomium-net              rustomium-ai
+(Userscripts & CSS)      (Proxy/Download Mgr)       (Ollama / OpenAI)
+                                │
+                                ▼
+                          rustomium-cdp
+                   (DevTools JSON-RPC Bridge)
 ```
 
-## DevTools & Verification
-
-- `rustium-cdp` defines JSON-RPC message types and a command dispatcher compatible with core CDP domains (`Page`, `DOM`, `Runtime`, `Network`).
-- `rust-anything` can target individual crates (`rustium-url`, `rustium-dom`, `rustium-css`, `rustium-layout`, `rustium-net`) to verify parity against reference Chromium outputs.
-
-## Design Rules
-
-1. **Zero `unsafe` by default** (`unsafe_code = "forbid"` in workspace lints).
-2. **Deterministic core crates**: parsing, cascade, layout, and paint are pure functions from input to output so golden & differential tests stay fast and reproducible.
-3. **Swappable backends**: crates wrap well-tested ecosystem foundations (`url`, `reqwest`, `html5ever`, `cssparser`, `taffy`, `tiny-skia`, `boa_engine`) behind clean Rustium APIs so any layer can later be rewritten or optimized independently.
+## Why This Architecture Wins
+1. **Every modern website works immediately** (YouTube, Gmail, GitHub, WebGL, PWAs) without spending 10 years rewriting Blink/V8.
+2. **Rust eliminates Chrome's biggest pain points**: aggressive RAM tab hibernation, zero-overhead native adblock/privacy shield, instant cold start, bundled SQLite with clean multi-profile/incognito isolation, and built-in userscripts + AI sidebar.
+3. **Incrementally verifiable**: core crates expose pure deterministic APIs suitable for differential testing with `rust-anything`.

@@ -1,0 +1,12 @@
+[package]
+name = "rustomium-net"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Async Rust network client, shield integration, and download manager."
+
+[lints]
+workspace = true
+
+[dependencies]

@@ -1,0 +1,12 @@
+[package]
+name = "rustomium-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Core types, Omnibox resolver, settings, profiles, and browser events for Rustomium."
+
+[lints]
+workspace = true
+
+[dependencies]

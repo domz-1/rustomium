@@ -1,34 +1,33 @@
-# Rustium
+# Rustomium
 
-A modular, Chromium-inspired web browser engine written in Rust, designed to be built and verified incrementally (including differential checks via [`rust-anything`](https://github.com/erkamyaman/rust-anything)).
+**Rustomium** is a fast, modern, privacy-first Chrome alternative built in Rust using a **Smart Hybrid Architecture**:
+- **100% Modern Web Compatibility Day 1** via native embedded WebView (`wry` / `tao`, with pluggable engine backend for CEF/Servo).
+- **Pure Rust Performance & Memory Efficiency** for every browser subsystem: smart RAM tab hibernation, sub-millisecond ad/tracker shield, SQLite-backed history/bookmarks/downloads/sessions/profiles, userscripts/CSS injection, built-in AI sidebar, Chrome DevTools Protocol (CDP) bridge, and sleek horizontal/vertical tab UI with `Ctrl+K` Command Palette.
 
 ## Workspace Crates
 
-| Crate | Chromium Analog | Purpose |
-| --- | --- | --- |
-| `rustium-url` | `//url` | URL parsing, validation, and relative resolution |
-| `rustium-net` | `//net` | HTTP/HTTPS, `file://`, and `data:` fetching with headers & errors |
-| `rustium-dom` | `//third_party/blink/.../dom` | Arena-like DOM tree and HTML5 parsing |
-| `rustium-css` | `//third_party/blink/.../css` | CSS parsing, selector matching, and computed style cascade |
-| `rustium-layout` | `//third_party/blink/.../layout` | Layout tree & geometry calculation (block/inline/flex via `taffy`) |
-| `rustium-paint` | `//cc` / `//third_party/skia` | Display list generation and CPU rasterization (`tiny-skia`) |
-| `rustium-js` | `//v8` | JavaScript execution engine (`boa_engine`) with DOM hooks |
-| `rustium-cdp` | `//content/browser/devtools` | Chrome DevTools Protocol (CDP) JSON-RPC types & dispatcher |
-| `rustium-browser` | `//chrome` | Binary providing GUI (`winit` + `softbuffer`) and `--headless` CLI |
+| Crate | Responsibility |
+| --- | --- |
+| `rustomium-core` | Shared types, Omnibox/URL resolver, Settings, Profiles, Incognito mode, Events |
+| `rustomium-storage` | Bundled SQLite store for History, Bookmarks, Downloads, Sessions & Per-Profile isolation |
+| `rustomium-shield` | Ultra-fast Rust Ad & Tracker Blocker (EasyList/hosts rules, per-site stats, HTTPS upgrade) |
+| `rustomium-tabs` | Tab Manager, Workspaces, Split View, and Smart RAM Auto-Suspender (LRU idle hibernation) |
+| `rustomium-net` | Async Rust HTTP client, local proxy/interceptor hooks, and resumable Download Manager |
+| `rustomium-extensions` | Lightweight Userscripts (`==UserScript==` `@match`) & custom CSS injector |
+| `rustomium-ai` | Built-in AI Sidebar backend (Ollama local + OpenAI-compatible cloud APIs) |
+| `rustomium-cdp` | Chrome DevTools Protocol (CDP) JSON-RPC types & local dispatcher |
+| `rustomium-ui` | Modern Browser Chrome UI (Horizontal/Vertical tabs, Workspaces, Omnibox, `Ctrl+K`, AI Sidebar) + typed IPC |
+| `rustomium-app` | Desktop GUI (`--features gui`) & Headless CLI (`rustomium`) |
 
 ## Quick Start
 
 ```bash
-# Run workspace tests
+# Run all workspace tests
 cargo test --workspace
 
-# Render a URL or local HTML file in headless mode
-cargo run -p rustium-browser -- --headless --dump-dom https://example.com
+# Run headless CLI / inspect mode
+cargo run -p rustomium-app -- --headless https://example.com
 
-# Launch the desktop window
-cargo run -p rustium-browser -- https://example.com
+# Launch native desktop browser window
+cargo run -p rustomium-app --features gui -- https://example.com
 ```
-
-## Verification with `rust-anything`
-
-Every core crate exposes clean, deterministic entry points so inputs and outputs can be recorded and differentially checked against Chromium/reference fixtures using `rust-anything`.

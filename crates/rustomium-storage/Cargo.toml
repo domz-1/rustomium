@@ -1,0 +1,12 @@
+[package]
+name = "rustomium-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Bundled SQLite persistence for history, bookmarks, downloads, and sessions."
+
+[lints]
+workspace = true
+
+[dependencies]

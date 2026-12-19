@@ -1,0 +1,12 @@
+[package]
+name = "rustomium-extensions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Userscripts and custom CSS injection engine."
+
+[lints]
+workspace = true
+
+[dependencies]

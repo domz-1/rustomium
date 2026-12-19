@@ -1,0 +1,12 @@
+[package]
+name = "rustomium-tabs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Tab manager, workspaces, split view, and smart RAM auto-suspender."
+
+[lints]
+workspace = true
+
+[dependencies]
