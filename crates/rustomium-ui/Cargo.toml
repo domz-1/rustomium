@@ -10,3 +10,10 @@ description = "Modern Rustomium browser chrome UI assets and typed IPC protocol.
 workspace = true
 
 [dependencies]
+rustomium-core.workspace = true
+rustomium-tabs.workspace = true
+rustomium-shield.workspace = true
+rustomium-storage.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
