@@ -818,10 +818,12 @@ fn hex_decode(encoded: &str) -> Result<Vec<u8>, StorageError> {
     }
     let mut decoded = Vec::with_capacity(pairs.len());
     for pair in pairs {
-        let high = hex_nibble(pair[0])
-            .ok_or_else(|| StorageError::InvalidData("invalid hex in stored password".to_owned()))?;
-        let low = hex_nibble(pair[1])
-            .ok_or_else(|| StorageError::InvalidData("invalid hex in stored password".to_owned()))?;
+        let high = hex_nibble(pair[0]).ok_or_else(|| {
+            StorageError::InvalidData("invalid hex in stored password".to_owned())
+        })?;
+        let low = hex_nibble(pair[1]).ok_or_else(|| {
+            StorageError::InvalidData("invalid hex in stored password".to_owned())
+        })?;
         decoded.push((high << 4) | low);
     }
     Ok(decoded)
@@ -1263,8 +1265,7 @@ mod tests {
         let first_id = store.save_password("https://example.com", "alice", "old-pass")?;
         let second_id = store.save_password("https://example.com", "alice", "new-pass")?;
         assert_eq!(first_id, second_id);
-        let separate_id =
-            store.save_password("https://example.com", "bob", "bob-pass")?;
+        let separate_id = store.save_password("https://example.com", "bob", "bob-pass")?;
         assert_ne!(first_id, separate_id);
 
         let entries = store.list_passwords(None)?;
@@ -1288,7 +1289,11 @@ mod tests {
         assert_eq!(store.list_passwords(None)?.len(), 3);
         let filtered = store.list_passwords(Some("https://a.example"))?;
         assert_eq!(filtered.len(), 2);
-        assert!(filtered.iter().all(|entry| entry.origin == "https://a.example"));
+        assert!(
+            filtered
+                .iter()
+                .all(|entry| entry.origin == "https://a.example")
+        );
         assert_eq!(filtered[0].username, "alice");
         assert_eq!(filtered[1].username, "carol");
         assert_eq!(

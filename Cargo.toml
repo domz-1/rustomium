@@ -36,7 +36,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 clap = { version = "4.5", features = ["derive"] }
 dirs = "5.0"
 tao = "0.30"
-wry = "0.47"
+wry = { version = "0.47", features = ["devtools"] }
 rustomium-core = { path = "crates/rustomium-core" }
 rustomium-storage = { path = "crates/rustomium-storage" }
 rustomium-shield = { path = "crates/rustomium-shield" }
