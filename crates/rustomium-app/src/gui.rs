@@ -1296,6 +1296,10 @@ impl GuiState {
 ///
 /// Returns an error when the window, shell webview, or GTK host container
 /// cannot be created.
+#[expect(
+    clippy::too_many_lines,
+    reason = "top-level desktop event loop initialization, timers, and window lifecycle"
+)]
 pub fn run(controller: AppController) -> anyhow::Result<()> {
     let event_loop = EventLoop::new();
     configure_low_memory_pressure();
@@ -1346,6 +1350,25 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
     tune_shell_webview(&shell_webview);
     *state.shell.borrow_mut() = Some(shell_webview);
     state.sync();
+
+    #[cfg(target_os = "linux")]
+    {
+        let idle_state = Rc::downgrade(&state);
+        gtk::glib::timeout_add_seconds_local(10, move || {
+            let Some(state) = idle_state.upgrade() else {
+                return gtk::glib::ControlFlow::Break;
+            };
+            let suspended = state
+                .controller
+                .borrow_mut()
+                .run_idle_suspension(now_unix_timestamp());
+            if !suspended.is_empty() {
+                state.render_shell_state();
+                state.sync();
+            }
+            gtk::glib::ControlFlow::Continue
+        });
+    }
 
     let mut next_idle_check = Instant::now() + IDLE_CHECK_INTERVAL;
     event_loop.run(move |event, _, control_flow| {
