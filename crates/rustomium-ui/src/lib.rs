@@ -17,6 +17,6 @@ pub mod ipc;
 pub use assets::{CHROME_SHELL_HTML, STATE_PLACEHOLDER, render_shell_html};
 pub use error::UiError;
 pub use ipc::{
-    AiAction, OmniboxSuggestion, RamSummary, ShieldSummary, SidePanel, SuggestionSource, TabSummary,
-    UiCommand, UiStateSnapshot, parse_command, serialize_snapshot,
+    AiAction, OmniboxSuggestion, PasswordSummary, RamSummary, ShieldSummary, SidePanel,
+    SuggestionSource, TabSummary, UiCommand, UiStateSnapshot, parse_command, serialize_snapshot,
 };

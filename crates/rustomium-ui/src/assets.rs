@@ -61,7 +61,10 @@ mod tests {
         render_shell_html,
     };
     use crate::error::UiError;
-    use crate::ipc::{OmniboxSuggestion, ShieldSummary, SidePanel, SuggestionSource, UiStateSnapshot};
+    use crate::ipc::{
+        OmniboxSuggestion, PasswordSummary, ShieldSummary, SidePanel, SuggestionSource,
+        UiStateSnapshot,
+    };
 
     fn base_snapshot() -> UiStateSnapshot {
         let workspace_id = WorkspaceId::new();
@@ -109,9 +112,8 @@ mod tests {
     #[test]
     fn injected_state_remains_parseable_json_round_trip() {
         let snapshot = base_snapshot();
-        let template = format!(
-            "<script>window.__RUSTOMIUM_INITIAL_STATE__ = {STATE_PLACEHOLDER};</script>"
-        );
+        let template =
+            format!("<script>window.__RUSTOMIUM_INITIAL_STATE__ = {STATE_PLACEHOLDER};</script>");
         let rendered = inject_state(&template, &snapshot).expect("template renders");
         let prefix = "<script>window.__RUSTOMIUM_INITIAL_STATE__ = ";
         let suffix = ";</script>";
@@ -144,9 +146,8 @@ mod tests {
             CHROME_SHELL_HTML.matches("</script>").count()
         );
 
-        let template = format!(
-            "<script>window.__RUSTOMIUM_INITIAL_STATE__ = {STATE_PLACEHOLDER};</script>"
-        );
+        let template =
+            format!("<script>window.__RUSTOMIUM_INITIAL_STATE__ = {STATE_PLACEHOLDER};</script>");
         let rendered = inject_state(&template, &snapshot).expect("template renders");
         let start = rendered.find("= ").expect("assignment present") + 2;
         let end = rendered.rfind(";</script>").expect("suffix present");
@@ -353,5 +354,306 @@ mod tests {
         assert!(html.contains(r#""open_panel":"downloads""#));
         assert!(html.contains(r#""source":"open_tab""#));
         assert!(html.contains(r#""id":"#));
+    }
+
+    #[test]
+    fn shell_has_chrome_refresh_material_you_styles() {
+        assert!(CHROME_SHELL_HTML.contains("border-radius: 10px 10px 0 0"));
+        assert!(CHROME_SHELL_HTML.contains("border-radius: 9999px"));
+        assert!(CHROME_SHELL_HTML.contains("--chrome-frame"));
+        assert!(CHROME_SHELL_HTML.contains("--chrome-toolbar"));
+        assert!(CHROME_SHELL_HTML.contains("--content-bg"));
+        assert!(CHROME_SHELL_HTML.contains("--top-chrome-h"));
+        assert!(CHROME_SHELL_HTML.contains("tab-close"));
+        assert!(CHROME_SHELL_HTML.contains("box-shadow: none"));
+        assert!(CHROME_SHELL_HTML.contains("--sidebar-w"));
+    }
+
+    #[test]
+    fn shell_has_chrome_toolbar_navigation_and_omnibox_tools() {
+        for snippet in [
+            "id=\"btn-home\"",
+            "id=\"omnibox-security\"",
+            "data-icon=\"lock\"",
+            "id=\"zoom-badge\"",
+            "id=\"btn-reader\"",
+            "data-icon=\"reader\"",
+            "id=\"btn-bookmark\"",
+            "data-icon=\"star\"",
+            "id=\"profile-pill\"",
+            "id=\"profile-avatar\"",
+            "title=\"Home (&#8962;)\"",
+            "title=\"Go back (&#8592;)\"",
+            "title=\"Go forward (&#8594;)\"",
+            "title=\"Reload (&#8635;)\"",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing Chrome toolbar element: {snippet}"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_has_three_dot_chrome_menu_with_all_actions() {
+        for snippet in [
+            "id=\"btn-menu\"",
+            "id=\"chrome-menu\"",
+            "&#8942;",
+            "data-action=\"new_tab\"",
+            "data-action=\"new_incognito\"",
+            "data-action=\"zoom_in\"",
+            "data-action=\"zoom_out\"",
+            "data-action=\"zoom_reset\"",
+            "data-action=\"open_find\"",
+            "data-action=\"print_page\"",
+            "data-action=\"save_page\"",
+            "data-action=\"toggle_dev_tools\"",
+            "data-action=\"toggle_bookmarks_bar\"",
+            "data-action=\"toggle_tab_layout\"",
+            "data-panel=\"passwords\"",
+            "New Tab",
+            "New Incognito window",
+            "History",
+            "Bookmarks",
+            "Downloads",
+            "Passwords",
+            "Reset zoom",
+            "Find in Page",
+            "Save Page",
+            "Developer Tools",
+            "Vertical Tabs",
+            "Settings",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing Chrome menu element: {snippet}"
+            );
+        }
+        assert!(CHROME_SHELL_HTML.contains("setChromeMenu"));
+        assert!(CHROME_SHELL_HTML.contains("handleMenuAction"));
+        assert!(CHROME_SHELL_HTML.contains("toggleChromeMenu"));
+    }
+
+    #[test]
+    fn shell_has_bookmarks_bar_rendered_as_pills() {
+        for snippet in [
+            "id=\"bookmarks-bar\"",
+            "aria-label=\"Bookmarks bar\"",
+            "show_bookmarks_bar",
+            "bookmark-pill",
+            "bookmark-favicon",
+            "renderBookmarksBar",
+            "bookmarks-empty",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing bookmarks bar piece: {snippet}"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_has_find_in_page_bar_and_ctrl_f() {
+        for snippet in [
+            "id=\"find-bar\"",
+            "id=\"find-input\"",
+            "id=\"find-prev\"",
+            "id=\"find-next\"",
+            "id=\"find-close\"",
+            "aria-label=\"Find in page\"",
+            "find_in_page",
+            "clear_find",
+            "openFindBar",
+            "closeFindBar",
+            "postFind",
+            "key === 'f'",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing find-in-page piece: {snippet}"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_has_chrome_new_tab_page_with_wordmark_search_and_tiles() {
+        for snippet in [
+            "id: 'new-tab-page'",
+            "ntp-wordmark",
+            "ntp-logo-text",
+            "text: 'Rustomium'",
+            "id: 'ntp-search'",
+            "id: 'ntp-search-input'",
+            "id: 'ntp-shortcuts'",
+            "ntp-shortcut",
+            "ntp-tile-icon",
+            "rustomium://newtab",
+            "renderNewTabPage",
+            "buildNtpTiles",
+            "Quick access shortcuts",
+            "isNewTabUrl",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing new tab page piece: {snippet}"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_exposes_layout_metrics_hook_and_css_variables() {
+        for snippet in [
+            "window.__rustomiumLayoutMetrics",
+            "syncLayoutMetrics",
+            "topChromeHeight",
+            "sidebarWidth",
+            "leftSidebarWidth",
+            "toolbarHeight",
+            "bookmarksBarHeight",
+            "horizontalTabsHeight",
+            "viewportLeft",
+            "viewportTop",
+            "viewportWidth",
+            "viewportHeight",
+            "--top-chrome-h",
+            "--sidebar-active-w",
+            "--toolbar-h",
+            "--bookmarks-h",
+            "getBoundingClientRect",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing layout metrics piece: {snippet}"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_has_passwords_panel_with_safe_snapshot_fields() {
+        for snippet in [
+            "data-panel=\"passwords\"",
+            "passwords: { title: 'Passwords'",
+            "buildPasswordsPanel",
+            "type: 'password'",
+            "save_password",
+            "delete_password",
+            "id: 'passwords-list'",
+            "entry.origin",
+            "entry.username",
+            "entry.updated_at",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing passwords panel piece: {snippet}"
+            );
+        }
+        assert!(!CHROME_SHELL_HTML.contains("entry.password"));
+        assert!(!CHROME_SHELL_HTML.contains("passwords[0].password"));
+        assert!(
+            CHROME_SHELL_HTML.contains("Only origin, username, and update time are shown here.")
+        );
+    }
+
+    #[test]
+    fn shell_supports_zoom_reader_devtools_print_and_save_commands() {
+        for snippet in [
+            "set_zoom",
+            "zoom_in",
+            "zoom_out",
+            "zoom_reset",
+            "toggle_reader_mode",
+            "toggle_dev_tools",
+            "print_page",
+            "save_page",
+            "zoom_level",
+            "reader_mode",
+            "id: 'zoom-range'",
+            "zoom-badge",
+            "btn-reader",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing Chrome command wiring: {snippet}"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_wires_chrome_keyboard_shortcuts() {
+        for snippet in [
+            "key === 'f'",
+            "key === 'p'",
+            "key === 's'",
+            "key === 'b'",
+            "key === 'f12'",
+            "key === '=' || key === '+'",
+            "key === '-'",
+            "key === '0'",
+            "toggle_bookmark_bar",
+            "toggle_dev_tools",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing keyboard shortcut wiring: {snippet}"
+            );
+        }
+    }
+
+    #[test]
+    fn rendered_shell_contains_new_snapshot_state() {
+        let snapshot = UiStateSnapshot {
+            zoom_level: 1.5,
+            show_bookmarks_bar: false,
+            reader_mode: true,
+            find_query: Some("needle".to_owned()),
+            passwords: vec![PasswordSummary {
+                id: 9,
+                origin: "https://example.com".to_owned(),
+                username: "alice".to_owned(),
+                updated_at: 1_700_000_400,
+            }],
+            open_panel: SidePanel::Passwords,
+            ..base_snapshot()
+        };
+        let html = render_shell_html(&snapshot).expect("shell renders");
+        assert!(html.contains(r#""zoom_level":1.5"#));
+        assert!(html.contains(r#""show_bookmarks_bar":false"#));
+        assert!(html.contains(r#""reader_mode":true"#));
+        assert!(html.contains(r#""find_query":"needle""#));
+        assert!(html.contains(r#""open_panel":"passwords""#));
+        assert!(html.contains(r#""passwords":[{"id":9,"origin":"#));
+        assert!(html.contains(r#""username":"alice""#));
+        assert!(!html.contains(r#""password""#));
+    }
+
+    #[test]
+    fn render_shell_html_escapes_script_breakout_in_new_fields() {
+        let malicious = "</script><script>alert(1)</script>";
+        let snapshot = UiStateSnapshot {
+            find_query: Some(malicious.to_owned()),
+            passwords: vec![PasswordSummary {
+                id: 1,
+                origin: malicious.to_owned(),
+                username: malicious.to_owned(),
+                updated_at: 1,
+            }],
+            ..base_snapshot()
+        };
+        let html = render_shell_html(&snapshot).expect("shell renders");
+        assert!(!html.contains("</script><script>alert(1)"));
+        assert!(html.contains(r"\u003c/script\u003e"));
+        assert_eq!(
+            html.matches("</script>").count(),
+            CHROME_SHELL_HTML.matches("</script>").count()
+        );
+        let template =
+            format!("<script>window.__RUSTOMIUM_INITIAL_STATE__ = {STATE_PLACEHOLDER};</script>");
+        let rendered = inject_state(&template, &snapshot).expect("template renders");
+        let start = rendered.find("= ").expect("assignment present") + 2;
+        let end = rendered.rfind(";</script>").expect("suffix present");
+        let decoded: UiStateSnapshot =
+            serde_json::from_str(&rendered[start..end]).expect("escaped JSON parses back");
+        assert_eq!(decoded, snapshot);
     }
 }
