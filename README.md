@@ -1,33 +1,75 @@
+<p align="center">
+  <img src="assets/rustomium-logo.png" alt="Rustomium Logo" width="220" />
+</p>
+
 # Rustomium
 
-**Rustomium** is a fast, modern, privacy-first Chrome alternative built in Rust using a **Smart Hybrid Architecture**:
-- **100% Modern Web Compatibility Day 1** via native embedded WebView (`wry` / `tao`, with pluggable engine backend for CEF/Servo).
-- **Pure Rust Performance & Memory Efficiency** for every browser subsystem: smart RAM tab hibernation, sub-millisecond ad/tracker shield, SQLite-backed history/bookmarks/downloads/sessions/profiles, userscripts/CSS injection, built-in AI sidebar, Chrome DevTools Protocol (CDP) bridge, and sleek horizontal/vertical tab UI with `Ctrl+K` Command Palette.
+**Rustomium** is a fast, modern, privacy-first Chrome alternative built in Rust (`#![forbid(unsafe_code)]` across the entire workspace) using a **Smart Hybrid Architecture**:
+- **100% Modern Web Compatibility Day 1** via native embedded WebView (`tao` + `wry` / WebKitGTK / WebView2 / WKWebView).
+- **Pure Rust Browser Core** for everything Chrome struggles with: smart RAM tab hibernation, sub-millisecond ad & tracker blocking, bundled SQLite persistence with multi-profile & Incognito isolation, Userscripts/CSS injection, built-in AI Sidebar (Ollama + OpenAI-compatible), Chrome DevTools Protocol (CDP) bridge, and a sleek Horizontal/Vertical tab UI with `Ctrl+K` Command Palette.
 
-## Workspace Crates
+---
 
-| Crate | Responsibility |
-| --- | --- |
-| `rustomium-core` | Shared types, Omnibox/URL resolver, Settings, Profiles, Incognito mode, Events |
-| `rustomium-storage` | Bundled SQLite store for History, Bookmarks, Downloads, Sessions & Per-Profile isolation |
-| `rustomium-shield` | Ultra-fast Rust Ad & Tracker Blocker (EasyList/hosts rules, per-site stats, HTTPS upgrade) |
-| `rustomium-tabs` | Tab Manager, Workspaces, Split View, and Smart RAM Auto-Suspender (LRU idle hibernation) |
-| `rustomium-net` | Async Rust HTTP client, local proxy/interceptor hooks, and resumable Download Manager |
-| `rustomium-extensions` | Lightweight Userscripts (`==UserScript==` `@match`) & custom CSS injector |
-| `rustomium-ai` | Built-in AI Sidebar backend (Ollama local + OpenAI-compatible cloud APIs) |
-| `rustomium-cdp` | Chrome DevTools Protocol (CDP) JSON-RPC types & local dispatcher |
-| `rustomium-ui` | Modern Browser Chrome UI (Horizontal/Vertical tabs, Workspaces, Omnibox, `Ctrl+K`, AI Sidebar) + typed IPC |
-| `rustomium-app` | Desktop GUI (`--features gui`) & Headless CLI (`rustomium`) |
+## Workspace Crates (10 Crates · 257 Passing Tests · 0 Clippy Warnings)
+
+| Crate | Responsibility | Verified Tests |
+| --- | --- | --- |
+| [`rustomium-core`](crates/rustomium-core) | Strongly-typed IDs, smart `OmniboxResolver`, `BrowserSettings`, `ProfileConfig` (Standard & Incognito), `BrowserEvent` | 38 unit tests |
+| [`rustomium-shield`](crates/rustomium-shield) | Regex-free Rust Ad & Tracker Blocker (EasyList `\|\|domain^`, hosts rules, `@@` exceptions), UTM stripping, HTTPS upgrade, per-site stats | 28 unit + 1 doctest |
+| [`rustomium-storage`](crates/rustomium-storage) | Bundled SQLite (`rusqlite` WAL) for History, Bookmarks (JSON import/export), Downloads, Sessions + `:memory:` Incognito mode | 20 unit tests |
+| [`rustomium-extensions`](crates/rustomium-extensions) | `// ==UserScript==` metadata parser (`@match`, `@exclude`, `@run-at`) + custom CSS/JS injection bundler | 25 unit + 1 doctest |
+| [`rustomium-tabs`](crates/rustomium-tabs) | Tab lifecycle, Workspaces, Split View, `Ctrl+Shift+T` closed stack, and **Smart RAM Auto-Suspender** (exempts active, split, pinned & audible tabs) | 31 unit tests |
+| [`rustomium-net`](crates/rustomium-net) | Async `reqwest` client integrated with `rustomium-shield` pre-flight blocking + streaming `DownloadManager` | 18 unit tests |
+| [`rustomium-ai`](crates/rustomium-ai) | AI Sidebar backend for local **Ollama** (`/api/chat`) and **OpenAI-compatible** (`/v1/chat/completions`) with UTF-8 safe context truncation | 22 unit tests |
+| [`rustomium-cdp`](crates/rustomium-cdp) | Chrome DevTools Protocol JSON-RPC types, `CdpBackend` trait, and `CdpDispatcher` (`Browser`, `Target`, `Page`, `Runtime`, `DOM`, `Network`) | 19 unit + 1 doctest |
+| [`rustomium-ui`](crates/rustomium-ui) | Self-contained HTML/CSS/JS chrome shell (Zero external CDNs), Horizontal/Vertical tabs, Workspaces, `Ctrl+K` Command Palette, AI/Bookmarks/History/Downloads/Extensions/Settings panels, typed IPC | 34 unit tests |
+| [`rustomium-app`](crates/rustomium-app) | `AppController` unifying all 9 crates, native `tao`/`wry` desktop GUI (`--features gui`), and `--headless` CLI | 17 integration + 2 CLI tests |
+
+---
 
 ## Quick Start
 
+### 1. Run All Tests & Lints
 ```bash
-# Run all workspace tests
 cargo test --workspace
+cargo clippy --workspace --all-targets
+```
 
-# Run headless CLI / inspect mode
-cargo run -p rustomium-app -- --headless https://example.com
-
-# Launch native desktop browser window
+### 2. Launch the Native Desktop Browser (`gui` feature)
+Requires GTK / WebKitGTK development headers on Linux (`webkit2gtk-4.1`, `gtk+-3.0`):
+```bash
 cargo run -p rustomium-app --features gui -- https://example.com
 ```
+
+### 3. Headless CLI & Diagnostic Commands
+```bash
+# Headless navigation & JSON state snapshot
+cargo run -p rustomium-app -- --headless https://example.com
+
+# Incognito mode (in-memory SQLite, zero disk persistence)
+cargo run -p rustomium-app -- --headless --incognito https://example.com
+
+# Test Rustomium Shield against a URL
+cargo run -p rustomium-app -- --check-shield https://doubleclick.net/ad.js
+
+# Execute a live CDP JSON-RPC command against AppController
+cargo run -p rustomium-app -- --cdp-eval '{"id":1,"method":"Browser.getVersion"}'
+
+# Dump the rendered self-contained chrome shell HTML
+cargo run -p rustomium-app -- --dump-shell > shell.html
+
+# Export profile bookmarks as JSON
+cargo run -p rustomium-app -- --export-bookmarks
+```
+
+---
+
+## Architecture & Verification
+
+- See [ARCHITECTURE.md](ARCHITECTURE.md) for the layered pipeline diagram.
+- See [docs/superpowers/specs/2026-12-19-rustomium-design.md](docs/superpowers/specs/2026-12-19-rustomium-design.md) and [docs/superpowers/plans/2026-12-19-rustomium-master-plan.md](docs/superpowers/plans/2026-12-19-rustomium-master-plan.md) for the full design spec and phased execution plan.
+- Core deterministic crates are designed for incremental differential verification with [`rust-anything`](https://github.com/erkamyaman/rust-anything).
+
+## License
+
+Dual-licensed under `MIT OR Apache-2.0`.

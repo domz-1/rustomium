@@ -1,6 +1,7 @@
 /target
 Cargo.lock
 *.png
+!assets/*.png
 *.log
 .DS_Store
 .env
