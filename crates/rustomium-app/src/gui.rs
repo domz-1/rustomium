@@ -54,6 +54,12 @@ const FIND_BAR_INSET: f64 = 52.0;
 /// Width of the right-side panel overlay.
 const SIDE_PANEL_WIDTH: f64 = 372.0;
 
+/// Width reserved at the right when the Chrome menu is open.
+const MENU_RESERVED_WIDTH: f64 = 284.0;
+
+/// Height reserved at the top when Omnibox suggestions are open.
+const SUGGESTIONS_RESERVED_HEIGHT: f64 = 220.0;
+
 /// Width of the vertical tab rail at wide, medium, and narrow breakpoints.
 const SIDEBAR_WIDTH_WIDE: f64 = 256.0;
 const SIDEBAR_WIDTH_MEDIUM: f64 = 216.0;
@@ -72,32 +78,36 @@ const MODAL_OBSERVER_SCRIPT: &str = r"
     var element = document.getElementById(id);
     return Boolean(element && element.classList.contains('open'));
   }
-  function isShown(id) {
-    var element = document.getElementById(id);
-    return Boolean(element && !element.hidden);
-  }
-  function isModalOpen() {
-    return Boolean(
-      hasOpenClass('palette') ||
-      hasOpenClass('workspace-modal') ||
-      hasOpenClass('chrome-menu') ||
-      hasOpenClass('omnibox-suggestions') ||
-      hasOpenClass('suggestions') ||
-      isShown('chrome-menu') ||
-      isShown('omnibox-suggestions') ||
-      isShown('suggestions')
-    );
-  }
-  window.__rustomiumModalOpen = false;
-  function notify() {
-    var open = isModalOpen();
-    if (open === window.__rustomiumModalOpen) return;
-    window.__rustomiumModalOpen = open;
+  function send(commandId) {
     if (window.ipc && typeof window.ipc.postMessage === 'function') {
       window.ipc.postMessage(JSON.stringify({
         type: 'run_command_palette',
-        command_id: open ? '__rustomium_modal_open' : '__rustomium_modal_close'
+        command_id: commandId
       }));
+    }
+  }
+  window.__rustomiumModalOpen = false;
+  window.__rustomiumMenuOpen = false;
+  window.__rustomiumSuggestionsOpen = false;
+  function notify() {
+    var modalOpen = hasOpenClass('palette') || hasOpenClass('workspace-modal');
+    if (modalOpen !== window.__rustomiumModalOpen) {
+      window.__rustomiumModalOpen = modalOpen;
+      send(modalOpen ? '__rustomium_modal_open' : '__rustomium_modal_close');
+    }
+    var menuOpen = hasOpenClass('chrome-menu');
+    if (menuOpen !== window.__rustomiumMenuOpen) {
+      window.__rustomiumMenuOpen = menuOpen;
+      send(menuOpen ? '__rustomium_menu_open' : '__rustomium_menu_close');
+    }
+    var suggestionsOpen = hasOpenClass('omnibox-suggestions') || hasOpenClass('suggestions');
+    if (suggestionsOpen !== window.__rustomiumSuggestionsOpen) {
+      window.__rustomiumSuggestionsOpen = suggestionsOpen;
+      send(
+        suggestionsOpen
+          ? '__rustomium_suggestions_open'
+          : '__rustomium_suggestions_close'
+      );
     }
   }
   window.addEventListener('DOMContentLoaded', function () {
@@ -117,11 +127,32 @@ const MODAL_OBSERVER_SCRIPT: &str = r"
 /// Script injected into every child content `WebView` to forward browser shortcuts.
 const CONTENT_SHORTCUTS_SCRIPT: &str = r#"
 (function () {
+  if (window !== window.top) return;
   function send(command) {
     if (window.ipc && typeof window.ipc.postMessage === 'function') {
       window.ipc.postMessage(JSON.stringify(command));
     }
   }
+  function reportUrl() {
+    try {
+      var href = window.location.href;
+      if (!href) return;
+      send({ type: 'run_command_palette', command_id: '__rustomium_url:' + href });
+    } catch (error) {}
+  }
+  ['pushState', 'replaceState'].forEach(function (name) {
+    var original = window.history && window.history[name];
+    if (typeof original !== 'function') return;
+    window.history[name] = function () {
+      var result = original.apply(this, arguments);
+      reportUrl();
+      return result;
+    };
+  });
+  window.addEventListener('DOMContentLoaded', reportUrl);
+  window.addEventListener('load', reportUrl);
+  window.addEventListener('popstate', reportUrl);
+  window.addEventListener('hashchange', reportUrl);
   function handleShortcut(event) {
     var ctrl = event.ctrlKey || event.metaKey;
     var key = String(event.key || '').toLowerCase();
@@ -155,9 +186,13 @@ const CONTENT_SHORTCUTS_SCRIPT: &str = r#"
     }
   }
   window.addEventListener('keydown', handleShortcut, true);
+  var lastZoomAt = 0;
   window.addEventListener('wheel', function (event) {
     if (!(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
+    var now = Date.now();
+    if (now - lastZoomAt < 150) return;
+    lastZoomAt = now;
     if (event.deltaY < 0) {
       send({ type: 'zoom_in' });
     } else if (event.deltaY > 0) {
@@ -334,6 +369,16 @@ impl WindowMetrics {
     }
 }
 
+/// Logical viewport bounds plus the matching `wry` rectangle.
+#[derive(Clone, Copy)]
+struct ViewportBounds {
+    rect: Rect,
+    left: f64,
+    top: f64,
+    width: f64,
+    height: f64,
+}
+
 /// Computed bounds of the content viewport inside the window.
 #[derive(Clone, Copy)]
 struct ContentLayout {
@@ -344,7 +389,12 @@ struct ContentLayout {
 }
 
 impl ContentLayout {
-    fn from_snapshot(snapshot: &UiStateSnapshot, metrics: WindowMetrics) -> Self {
+    fn from_snapshot(
+        snapshot: &UiStateSnapshot,
+        metrics: WindowMetrics,
+        menu_open: bool,
+        suggestions_open: bool,
+    ) -> Self {
         let width = metrics.width.max(1.0);
         let height = metrics.height.max(1.0);
         let vertical = snapshot.tab_layout == TabLayout::Vertical;
@@ -371,9 +421,14 @@ impl ContentLayout {
         } else {
             0.0
         };
-        let top = titlebar + tabstrip + TOOLBAR_HEIGHT + bookmarks + find_inset;
-        let right = if snapshot.open_panel == SidePanel::None {
+        let suggestions_inset = if suggestions_open {
+            SUGGESTIONS_RESERVED_HEIGHT
+        } else {
             0.0
+        };
+        let top = titlebar + tabstrip + TOOLBAR_HEIGHT + bookmarks + find_inset + suggestions_inset;
+        let right = if snapshot.open_panel == SidePanel::None {
+            if menu_open { MENU_RESERVED_WIDTH } else { 0.0 }
         } else {
             (width * 0.92).min(SIDE_PANEL_WIDTH)
         };
@@ -385,24 +440,31 @@ impl ContentLayout {
         }
     }
 
-    fn rect(&self) -> Rect {
-        Self::rect_with(self.left, self.top, self.width, self.height)
+    fn bounds(&self) -> ViewportBounds {
+        Self::bounds_with(self.left, self.top, self.width, self.height)
     }
 
-    fn primary_rect(&self, ratio: f64) -> Rect {
+    fn primary_bounds(&self, ratio: f64) -> ViewportBounds {
         let width = (self.width * ratio).clamp(1.0, self.width);
-        Self::rect_with(self.left, self.top, width, self.height)
+        Self::bounds_with(self.left, self.top, width, self.height)
     }
 
-    fn secondary_rect(&self, ratio: f64) -> Rect {
+    fn secondary_bounds(&self, ratio: f64) -> ViewportBounds {
         let width = (self.width * (1.0 - ratio)).clamp(1.0, self.width);
-        Self::rect_with(self.left + self.width - width, self.top, width, self.height)
+        Self::bounds_with(self.left + self.width - width, self.top, width, self.height)
     }
 
-    fn rect_with(left: f64, top: f64, width: f64, height: f64) -> Rect {
-        Rect {
+    fn bounds_with(left: f64, top: f64, width: f64, height: f64) -> ViewportBounds {
+        let rect = Rect {
             position: LogicalPosition::new(left, top).into(),
             size: LogicalSize::new(width, height).into(),
+        };
+        ViewportBounds {
+            rect,
+            left,
+            top,
+            width,
+            height,
         }
     }
 }
@@ -412,6 +474,20 @@ fn full_window_rect(metrics: WindowMetrics) -> Rect {
         position: LogicalPosition::new(0.0, 0.0).into(),
         size: LogicalSize::new(metrics.width.max(1.0), metrics.height.max(1.0)).into(),
     }
+}
+
+#[cfg(target_os = "linux")]
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "GTK coordinates are i32 pixels clamped to the i32 range"
+)]
+fn gtk_coord(value: f64) -> i32 {
+    value.max(0.0).min(f64::from(i32::MAX)).round() as i32
+}
+
+#[cfg(target_os = "linux")]
+fn gtk_dimension(value: f64) -> i32 {
+    gtk_coord(value)
 }
 
 /// Platform-specific host surface into which `WebViews` are embedded.
@@ -516,6 +592,32 @@ impl WebViewSurface {
                 .map_err(|error| anyhow!("failed to create child webview: {error}"))
         }
     }
+
+    fn set_webview_bounds(
+        &self,
+        webview: &WebView,
+        rect: Rect,
+        left: f64,
+        top: f64,
+        width: f64,
+        height: f64,
+    ) -> anyhow::Result<()> {
+        webview.set_bounds(rect)?;
+        #[cfg(target_os = "linux")]
+        {
+            use gtk::prelude::{FixedExt, WidgetExt};
+            use wry::WebViewExtUnix;
+
+            let widget = webview.webview();
+            widget.set_size_request(gtk_dimension(width), gtk_dimension(height));
+            self.fixed.move_(&widget, gtk_coord(left), gtk_coord(top));
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (left, top, width, height);
+        }
+        Ok(())
+    }
 }
 
 /// Shared state driving the shell, active content views, and their layout.
@@ -527,6 +629,8 @@ struct GuiState {
     window: Rc<Window>,
     metrics: Cell<WindowMetrics>,
     modal_open: Cell<bool>,
+    menu_open: Cell<bool>,
+    suggestions_open: Cell<bool>,
 }
 
 impl GuiState {
@@ -552,57 +656,10 @@ impl GuiState {
 
     fn handle_ipc(self: &Rc<Self>, raw_json: &str, source_tab: Option<TabId>) {
         let parsed = parse_command(raw_json);
-        if let Ok(UiCommand::RunCommandPalette { command_id }) = &parsed {
-            if let Some(favicon_url) = command_id.strip_prefix("__rustomium_favicon:") {
-                let tab_id = source_tab.or_else(|| self.controller.borrow().active_tab_id());
-                if let Some(tab_id) = tab_id {
-                    self.controller
-                        .borrow_mut()
-                        .sync_tab_favicon(tab_id, favicon_url.to_owned());
-                    self.render_shell_state();
-                }
-                return;
-            }
-            match command_id.as_str() {
-                "__rustomium_modal_open" => {
-                    self.modal_open.set(true);
-                    self.sync();
-                    return;
-                }
-                "__rustomium_modal_close" => {
-                    self.modal_open.set(false);
-                    self.sync();
-                    return;
-                }
-                "__rustomium_open_palette" => {
-                    self.evaluate_on_shell(OPEN_PALETTE_SCRIPT, "open_palette");
-                    return;
-                }
-                "__rustomium_focus_omnibox" => {
-                    self.evaluate_on_shell(FOCUS_OMNIBOX_SCRIPT, "focus_omnibox");
-                    return;
-                }
-                "__rustomium_open_find" => {
-                    self.evaluate_on_shell(OPEN_FIND_SCRIPT, "open_find");
-                    return;
-                }
-                "__rustomium_close_active_tab" => {
-                    let active_tab = self.controller.borrow().active_tab_id();
-                    if let Some(tab_id) = active_tab {
-                        self.execute_command(&UiCommand::CloseTab { tab_id });
-                    }
-                    return;
-                }
-                "__rustomium_audible_on" => {
-                    self.set_active_tab_audible(true);
-                    return;
-                }
-                "__rustomium_audible_off" => {
-                    self.set_active_tab_audible(false);
-                    return;
-                }
-                _ => {}
-            }
+        if let Ok(UiCommand::RunCommandPalette { command_id }) = &parsed
+            && self.handle_palette_command(command_id, source_tab)
+        {
+            return;
         }
 
         let result = self.controller.borrow_mut().handle_ipc_json(raw_json);
@@ -624,6 +681,78 @@ impl GuiState {
                 tracing::error!(%error, "failed to handle webview IPC command");
             }
         }
+    }
+
+    fn handle_palette_command(
+        self: &Rc<Self>,
+        command_id: &str,
+        source_tab: Option<TabId>,
+    ) -> bool {
+        if let Some(url) = command_id.strip_prefix("__rustomium_url:") {
+            let tab_id = source_tab.or_else(|| self.controller.borrow().active_tab_id());
+            if let Some(tab_id) = tab_id {
+                self.controller
+                    .borrow_mut()
+                    .sync_tab_url(tab_id, url.to_owned());
+                self.render_shell_state();
+            }
+            return true;
+        }
+        if let Some(favicon_url) = command_id.strip_prefix("__rustomium_favicon:") {
+            let tab_id = source_tab.or_else(|| self.controller.borrow().active_tab_id());
+            if let Some(tab_id) = tab_id {
+                self.controller
+                    .borrow_mut()
+                    .sync_tab_favicon(tab_id, favicon_url.to_owned());
+                self.render_shell_state();
+            }
+            return true;
+        }
+        match command_id {
+            "__rustomium_modal_open" => {
+                self.modal_open.set(true);
+                self.sync();
+            }
+            "__rustomium_modal_close" => {
+                self.modal_open.set(false);
+                self.sync();
+            }
+            "__rustomium_menu_open" => {
+                self.menu_open.set(true);
+                self.sync();
+            }
+            "__rustomium_menu_close" => {
+                self.menu_open.set(false);
+                self.sync();
+            }
+            "__rustomium_suggestions_open" => {
+                self.suggestions_open.set(true);
+                self.sync();
+            }
+            "__rustomium_suggestions_close" => {
+                self.suggestions_open.set(false);
+                self.sync();
+            }
+            "__rustomium_open_palette" => {
+                self.evaluate_on_shell(OPEN_PALETTE_SCRIPT, "open_palette");
+            }
+            "__rustomium_focus_omnibox" => {
+                self.evaluate_on_shell(FOCUS_OMNIBOX_SCRIPT, "focus_omnibox");
+            }
+            "__rustomium_open_find" => {
+                self.evaluate_on_shell(OPEN_FIND_SCRIPT, "open_find");
+            }
+            "__rustomium_close_active_tab" => {
+                let active_tab = self.controller.borrow().active_tab_id();
+                if let Some(tab_id) = active_tab {
+                    self.execute_command(&UiCommand::CloseTab { tab_id });
+                }
+            }
+            "__rustomium_audible_on" => self.set_active_tab_audible(true),
+            "__rustomium_audible_off" => self.set_active_tab_audible(false),
+            _ => return false,
+        }
+        true
     }
 
     fn set_active_tab_audible(&self, audible: bool) {
@@ -683,22 +812,41 @@ impl GuiState {
         }
     }
 
+    fn sync_shell_bounds(&self, metrics: WindowMetrics) {
+        if let Some(shell) = self.shell.borrow().as_ref() {
+            let width = metrics.width.max(1.0);
+            let height = metrics.height.max(1.0);
+            if let Err(error) = self.surface.set_webview_bounds(
+                shell,
+                full_window_rect(metrics),
+                0.0,
+                0.0,
+                width,
+                height,
+            ) {
+                tracing::warn!(%error, "failed to resize shell webview");
+            }
+        }
+    }
+
     fn sync(self: &Rc<Self>) {
         let snapshot = self.controller.borrow().snapshot();
         let metrics = self.metrics.get();
 
-        if let Some(shell) = self.shell.borrow().as_ref()
-            && let Err(error) = shell.set_bounds(full_window_rect(metrics))
-        {
-            tracing::warn!(%error, "failed to resize shell webview");
-        }
+        self.sync_shell_bounds(metrics);
 
-        let layout = ContentLayout::from_snapshot(&snapshot, metrics);
+        let layout = ContentLayout::from_snapshot(
+            &snapshot,
+            metrics,
+            self.menu_open.get(),
+            self.suggestions_open.get(),
+        );
         let hide_content =
-            self.modal_open.get() || self.controller.borrow().active_content_url().is_none();
+            (self.modal_open.get() && !self.menu_open.get() && !self.suggestions_open.get())
+                || self.controller.borrow().active_content_url().is_none();
 
         let mut live_urls: HashMap<TabId, String> = HashMap::new();
-        let mut visible: Vec<(TabId, String, Rect)> = Vec::new();
+        let mut visible: Vec<(TabId, String, ViewportBounds)> = Vec::new();
         {
             let controller = self.controller.borrow();
             for tab in controller.tabs.tabs() {
@@ -714,15 +862,19 @@ impl GuiState {
                 if let Some(split) = controller.tabs.split_view() {
                     let ratio = f64::from(split.ratio);
                     if let Some(url) = live_urls.get(&split.primary) {
-                        visible.push((split.primary, url.clone(), layout.primary_rect(ratio)));
+                        visible.push((split.primary, url.clone(), layout.primary_bounds(ratio)));
                     }
                     if let Some(url) = live_urls.get(&split.secondary) {
-                        visible.push((split.secondary, url.clone(), layout.secondary_rect(ratio)));
+                        visible.push((
+                            split.secondary,
+                            url.clone(),
+                            layout.secondary_bounds(ratio),
+                        ));
                     }
                 } else if let Some(tab_id) = controller.active_tab_id()
                     && let Some(url) = live_urls.get(&tab_id)
                 {
-                    visible.push((tab_id, url.clone(), layout.rect()));
+                    visible.push((tab_id, url.clone(), layout.bounds()));
                 }
             }
         }
@@ -740,11 +892,18 @@ impl GuiState {
             }
         }
 
-        for (tab_id, url, rect) in &visible {
+        for (tab_id, url, bounds) in &visible {
             if let Some(entry) = content.get_mut(tab_id) {
                 let slot = Rc::clone(&entry.slot);
                 if let Some(webview) = slot.borrow().as_ref() {
-                    if let Err(error) = webview.set_bounds(*rect) {
+                    if let Err(error) = self.surface.set_webview_bounds(
+                        webview,
+                        bounds.rect,
+                        bounds.left,
+                        bounds.top,
+                        bounds.width,
+                        bounds.height,
+                    ) {
                         tracing::warn!(%error, "failed to position content webview");
                     }
                     if let Err(error) = webview.set_visible(true) {
@@ -755,7 +914,7 @@ impl GuiState {
                 continue;
             }
 
-            match self.create_content_view(*tab_id, url, *rect, &snapshot) {
+            match self.create_content_view(*tab_id, url, *bounds, &snapshot) {
                 Ok(entry) => {
                     if active_tab_id == Some(*tab_id) {
                         created_active = true;
@@ -777,7 +936,7 @@ impl GuiState {
         self: &Rc<Self>,
         tab_id: TabId,
         url: &str,
-        rect: Rect,
+        bounds: ViewportBounds,
         snapshot: &UiStateSnapshot,
     ) -> anyhow::Result<ContentEntry> {
         let slot: ContentSlot = Rc::new(RefCell::new(None));
@@ -790,7 +949,7 @@ impl GuiState {
         let builder = WebViewBuilder::new()
             .with_devtools(true)
             .with_url(url)
-            .with_bounds(rect)
+            .with_bounds(bounds.rect)
             .with_initialization_script(CONTENT_SHORTCUTS_SCRIPT)
             .with_ipc_handler(move |request: Request<String>| {
                 ipc_state.handle_ipc(request.body().as_str(), Some(tab_id));
@@ -814,10 +973,7 @@ impl GuiState {
                             .shield
                             .evaluate(&navigated_url, page_host.as_deref())
                         {
-                            ShieldDecision::Allow { cleaned_url, .. } => {
-                                controller.sync_tab_url(tab_id, cleaned_url.clone());
-                                (true, cleaned_url)
-                            }
+                            ShieldDecision::Allow { cleaned_url, .. } => (true, cleaned_url),
                             ShieldDecision::Block { .. } => (false, navigated_url),
                         }
                     }
@@ -852,6 +1008,16 @@ impl GuiState {
             });
 
         let webview = self.surface.build(builder, &self.window)?;
+        self.surface
+            .set_webview_bounds(
+                &webview,
+                bounds.rect,
+                bounds.left,
+                bounds.top,
+                bounds.width,
+                bounds.height,
+            )
+            .map_err(|error| anyhow!("failed to position content webview: {error}"))?;
 
         let initial_bundle = self.controller.borrow().injections_for_url(url);
         if !initial_bundle.is_empty()
@@ -1043,21 +1209,7 @@ impl GuiState {
 /// cannot be created.
 pub fn run(controller: AppController) -> anyhow::Result<()> {
     let event_loop = EventLoop::new();
-    let window_icon = match load_window_icon() {
-        Ok(icon) => Some(icon),
-        Err(error) => {
-            tracing::warn!(%error, "failed to load application window icon");
-            None
-        }
-    };
-    let window = Rc::new(
-        WindowBuilder::new()
-            .with_title("Rustomium")
-            .with_inner_size(LogicalSize::new(1280.0, 860.0))
-            .with_window_icon(window_icon)
-            .build(&event_loop)
-            .map_err(|error| anyhow!("failed to create Rustomium window: {error}"))?,
-    );
+    let window = Rc::new(create_window(&event_loop)?);
     let surface = WebViewSurface::new(&window)?;
     let metrics = Cell::new(WindowMetrics::current(&window));
 
@@ -1069,6 +1221,8 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
         window: Rc::clone(&window),
         metrics,
         modal_open: Cell::new(false),
+        menu_open: Cell::new(false),
+        suggestions_open: Cell::new(false),
     });
     state.surface.connect_resize(&state);
 
@@ -1147,6 +1301,22 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
         }
         *control_flow = ControlFlow::WaitUntil(next_idle_check);
     })
+}
+
+fn create_window(event_loop: &EventLoop<()>) -> anyhow::Result<Window> {
+    let window_icon = match load_window_icon() {
+        Ok(icon) => Some(icon),
+        Err(error) => {
+            tracing::warn!(%error, "failed to load application window icon");
+            None
+        }
+    };
+    WindowBuilder::new()
+        .with_title("Rustomium")
+        .with_inner_size(LogicalSize::new(1280.0, 860.0))
+        .with_window_icon(window_icon)
+        .build(event_loop)
+        .map_err(|error| anyhow!("failed to create Rustomium window: {error}"))
 }
 
 /// Decodes the embedded PNG logo into a platform window icon.
