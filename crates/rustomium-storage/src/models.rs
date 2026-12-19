@@ -104,6 +104,38 @@ pub fn new_download_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
+/// A saved login credential for an origin.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasswordEntry {
+    /// Primary key.
+    pub id: i64,
+    /// Origin the credential belongs to, for example `https://example.com`.
+    pub origin: String,
+    /// Username or account identifier.
+    pub username: String,
+    /// Obfuscated password bytes encoded as lowercase hex.
+    pub password_obfuscated: String,
+    /// Unix timestamp (seconds) of the last update.
+    pub updated_at: i64,
+}
+
+/// A saved autofill profile.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutofillProfile {
+    /// Primary key.
+    pub id: i64,
+    /// Full name.
+    pub full_name: String,
+    /// Email address.
+    pub email: String,
+    /// Phone number.
+    pub phone: String,
+    /// Street address.
+    pub address: String,
+    /// Unix timestamp (seconds) of the last update.
+    pub updated_at: i64,
+}
+
 /// A tab persisted as part of the browser session.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedTab {

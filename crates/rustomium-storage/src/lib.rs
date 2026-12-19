@@ -13,5 +13,6 @@ mod models;
 pub use db::BrowserStore;
 pub use error::StorageError;
 pub use models::{
-    Bookmark, DownloadRecord, DownloadStatus, HistoryEntry, SavedTab, new_download_id,
+    AutofillProfile, Bookmark, DownloadRecord, DownloadStatus, HistoryEntry, PasswordEntry,
+    SavedTab, new_download_id,
 };
