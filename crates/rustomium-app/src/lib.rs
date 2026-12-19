@@ -13,8 +13,6 @@ pub mod cli;
 pub mod controller;
 #[cfg(feature = "gui")]
 pub mod gui;
-#[cfg(all(feature = "gui", target_os = "linux"))]
-pub(crate) mod native_chrome;
 
 pub use cli::Cli;
 pub use controller::AppController;
