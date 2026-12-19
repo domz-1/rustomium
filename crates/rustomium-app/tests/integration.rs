@@ -694,3 +694,191 @@ fn open_for_profile_restores_standard_session_and_isolates_incognito() {
     assert!(profile_dir.exists());
     let _ = std::fs::remove_dir_all(&profile_dir);
 }
+
+#[test]
+fn chrome_parity_commands_update_snapshot_and_content_helpers() {
+    let mut controller = fresh_controller_with_home();
+    assert_eq!(controller.active_content_url(), None);
+    assert_eq!(
+        controller.active_tab_id(),
+        Some(controller.snapshot().tabs[0].id)
+    );
+
+    let snap = navigate(&mut controller, "https://example.com/page");
+    assert_eq!(
+        controller.active_content_url().as_deref(),
+        Some("https://example.com/page")
+    );
+    assert_eq!(
+        controller.active_tab_id(),
+        snap.tabs.iter().find(|tab| tab.active).map(|tab| tab.id)
+    );
+
+    let snap = apply(
+        &mut controller,
+        UiCommand::FindInPage {
+            query: "rustomium".to_owned(),
+            forward: true,
+        },
+    );
+    assert_eq!(snap.find_query.as_deref(), Some("rustomium"));
+    let snap = apply(
+        &mut controller,
+        UiCommand::FindInPage {
+            query: "   ".to_owned(),
+            forward: false,
+        },
+    );
+    assert_eq!(snap.find_query, None);
+    let snap = apply(
+        &mut controller,
+        UiCommand::FindInPage {
+            query: "quarter".to_owned(),
+            forward: true,
+        },
+    );
+    assert_eq!(snap.find_query.as_deref(), Some("quarter"));
+    let snap = apply(&mut controller, UiCommand::ClearFind);
+    assert_eq!(snap.find_query, None);
+
+    assert!((snap.zoom_level - 1.0).abs() < 1e-9);
+    let snap = apply(&mut controller, UiCommand::ZoomIn);
+    assert!((snap.zoom_level - 1.1).abs() < 1e-9);
+    let snap = apply(&mut controller, UiCommand::ZoomOut);
+    assert!((snap.zoom_level - 1.0).abs() < 1e-9);
+    let snap = apply(&mut controller, UiCommand::ZoomOut);
+    assert!((snap.zoom_level - 0.9).abs() < 1e-9);
+    let snap = apply(&mut controller, UiCommand::SetZoom { level: 99.0 });
+    assert!((snap.zoom_level - 5.0).abs() < 1e-9);
+    let snap = apply(&mut controller, UiCommand::ZoomIn);
+    assert!((snap.zoom_level - 5.0).abs() < 1e-9);
+    let snap = apply(&mut controller, UiCommand::SetZoom { level: 0.01 });
+    assert!((snap.zoom_level - 0.25).abs() < 1e-9);
+    let snap = apply(&mut controller, UiCommand::ZoomOut);
+    assert!((snap.zoom_level - 0.25).abs() < 1e-9);
+    let snap = apply(&mut controller, UiCommand::SetZoom { level: f64::NAN });
+    assert!((snap.zoom_level - 1.0).abs() < 1e-9);
+    let snap = apply(&mut controller, UiCommand::SetZoom { level: 1.5 });
+    assert!((snap.zoom_level - 1.5).abs() < 1e-9);
+    let snap = apply(&mut controller, UiCommand::ZoomReset);
+    assert!((snap.zoom_level - 1.0).abs() < 1e-9);
+
+    assert!(snap.show_bookmarks_bar);
+    let snap = apply(&mut controller, UiCommand::ToggleBookmarkBar);
+    assert!(!snap.show_bookmarks_bar);
+    let snap = apply(&mut controller, UiCommand::ToggleBookmarkBar);
+    assert!(snap.show_bookmarks_bar);
+
+    assert!(!snap.reader_mode);
+    let snap = apply(&mut controller, UiCommand::ToggleReaderMode);
+    assert!(snap.reader_mode);
+    let snap = apply(&mut controller, UiCommand::ToggleReaderMode);
+    assert!(!snap.reader_mode);
+
+    assert!(!controller.dev_tools_open);
+    let snap = apply(&mut controller, UiCommand::ToggleDevTools);
+    assert!(controller.dev_tools_open);
+    assert_eq!(snap.active_url, "https://example.com/page");
+    let _ = apply(&mut controller, UiCommand::ToggleDevTools);
+    assert!(!controller.dev_tools_open);
+
+    let snap = apply(&mut controller, UiCommand::PrintPage);
+    assert_eq!(snap.active_url, "https://example.com/page");
+    let snap = apply(&mut controller, UiCommand::SavePage);
+    assert_eq!(snap.active_url, "https://example.com/page");
+
+    let snap = apply(
+        &mut controller,
+        UiCommand::OpenPanel {
+            panel: SidePanel::Passwords,
+        },
+    );
+    assert_eq!(snap.open_panel, SidePanel::Passwords);
+}
+
+#[test]
+fn password_commands_persist_metadata_without_exposing_plaintext() {
+    let mut controller = fresh_controller_with_home();
+    let secret = "correct horse battery staple";
+    let snap = apply(
+        &mut controller,
+        UiCommand::SavePassword {
+            origin: "https://example.com".to_owned(),
+            username: "alice".to_owned(),
+            password: secret.to_owned(),
+        },
+    );
+    assert_eq!(snap.passwords.len(), 1);
+    let saved = &snap.passwords[0];
+    assert_eq!(saved.origin, "https://example.com");
+    assert_eq!(saved.username, "alice");
+    assert!(saved.id > 0);
+    assert!(saved.updated_at > 0);
+
+    let raw = serde_json::to_string(&snap).expect("snapshot serializes");
+    assert!(!raw.contains(secret));
+    assert!(!raw.contains("password_obfuscated"));
+    assert!(!raw.contains("\"password\""));
+
+    let stored = controller
+        .store
+        .list_passwords(None)
+        .expect("passwords load");
+    assert_eq!(stored.len(), 1);
+    assert_eq!(
+        controller
+            .store
+            .reveal_password(&stored[0])
+            .expect("password reveals"),
+        secret
+    );
+
+    let snap = apply(
+        &mut controller,
+        UiCommand::SavePassword {
+            origin: "https://example.com".to_owned(),
+            username: "alice".to_owned(),
+            password: "updated-secret".to_owned(),
+        },
+    );
+    assert_eq!(snap.passwords.len(), 1);
+    assert!(
+        !serde_json::to_string(&snap)
+            .expect("snapshot serializes")
+            .contains("updated-secret")
+    );
+
+    let id = snap.passwords[0].id;
+    let snap = apply(&mut controller, UiCommand::DeletePassword { id });
+    assert_eq!(snap.passwords, Vec::new());
+    let snap = apply(&mut controller, UiCommand::DeletePassword { id });
+    assert_eq!(snap.passwords, Vec::new());
+
+    let mut incognito = AppController::new(
+        ProfileConfig::incognito(),
+        BrowserStore::open_in_memory().expect("in-memory store opens"),
+    );
+    let _ = apply(
+        &mut incognito,
+        UiCommand::NewTab {
+            url: None,
+            incognito: false,
+        },
+    );
+    let snap = apply(
+        &mut incognito,
+        UiCommand::SavePassword {
+            origin: "https://example.com".to_owned(),
+            username: "incognito-user".to_owned(),
+            password: "never-persist".to_owned(),
+        },
+    );
+    assert_eq!(snap.passwords, Vec::new());
+    assert_eq!(
+        incognito
+            .store
+            .list_passwords(None)
+            .expect("in-memory passwords load"),
+        Vec::new()
+    );
+}
