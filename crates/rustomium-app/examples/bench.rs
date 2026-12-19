@@ -63,7 +63,7 @@ fn main() -> anyhow::Result<()> {
     let search_iters = 1_000_u32;
     for _ in 0..search_iters {
         let hits = store.search_history("crate-42", 10)?;
-        assert!(!hits.is_empty());
+        assert_ne!(hits.len(), 0);
     }
     let search_elapsed = t3.elapsed();
     let search_qps = f64::from(search_iters) / search_elapsed.as_secs_f64();
