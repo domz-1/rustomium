@@ -265,7 +265,7 @@ mod tests {
         assert!(CHROME_SHELL_HTML.contains("go_back"));
         assert!(CHROME_SHELL_HTML.contains("go_forward"));
         assert!(CHROME_SHELL_HTML.contains("id=\"omnibox-form\""));
-        assert!(CHROME_SHELL_HTML.contains("id=\"suggestions\""));
+        assert!(CHROME_SHELL_HTML.contains("id=\"omnibox-suggestions\""));
         assert!(CHROME_SHELL_HTML.contains("search_omnibox"));
         assert!(CHROME_SHELL_HTML.contains("suggestion-source"));
     }
@@ -525,6 +525,105 @@ mod tests {
             assert!(
                 CHROME_SHELL_HTML.contains(snippet),
                 "missing layout metrics piece: {snippet}"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_has_compact_horizontal_chrome_without_titlebar() {
+        for snippet in [
+            "--tabstrip-h: 40px",
+            "--toolbar-h: 46px",
+            "--bookmarks-h: 32px",
+            "--top-chrome-h: 86px",
+            "class=\"tabbar-row\"",
+            "id=\"tabbar-row\"",
+            "id=\"workspaces-horizontal\"",
+            "id=\"tabs-horizontal\"",
+            "id=\"incognito-pill\"",
+            ".shell[data-layout=\"vertical\"] .tabbar-row { display: none; }",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing compact horizontal chrome piece: {snippet}"
+            );
+        }
+        assert!(!CHROME_SHELL_HTML.contains("class=\"titlebar\""));
+        assert!(!CHROME_SHELL_HTML.contains("id=\"titlebar\""));
+        let tabbar = CHROME_SHELL_HTML
+            .find("class=\"tabbar-row\"")
+            .expect("tabbar row exists");
+        let workspaces = CHROME_SHELL_HTML
+            .find("id=\"workspaces-horizontal\"")
+            .expect("horizontal workspace row exists");
+        let tabs = CHROME_SHELL_HTML
+            .find("id=\"tabs-horizontal\"")
+            .expect("horizontal tab strip exists");
+        assert!(
+            tabbar < workspaces && workspaces < tabs,
+            "workspace switcher must sit inline to the left of the horizontal tab strip"
+        );
+    }
+
+    #[test]
+    fn shell_has_full_width_dark_theme_background() {
+        assert!(CHROME_SHELL_HTML.contains(
+            "html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--bg-app); }"
+        ));
+        assert!(CHROME_SHELL_HTML.contains("--bg-app: #202124;"));
+        assert!(CHROME_SHELL_HTML.contains("height: 100%;\n    width: 100%;"));
+    }
+
+    #[test]
+    fn shell_exposes_open_classes_for_all_overlays_and_dropdowns() {
+        for snippet in [
+            "id=\"palette\"",
+            ".palette.open",
+            "id=\"workspace-modal\"",
+            ".workspace-modal.open",
+            "id=\"chrome-menu\"",
+            ".chrome-menu.open",
+            "id=\"omnibox-suggestions\"",
+            ".suggestions.open",
+            "id=\"find-bar\"",
+            ".find-bar.open",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing overlay/dropdown hook: {snippet}"
+            );
+        }
+        for snippet in [
+            "ui.palette.classList.add('open')",
+            "ui.workspaceModal.classList.add('open')",
+            "ui.chromeMenu.classList.toggle('open', chromeMenuOpen)",
+            "ui.suggestions.classList.toggle('open', show)",
+            "ui.findBar.classList.add('open')",
+            "!ui.chromeMenu.contains(event.target)",
+            "!ui.omniboxForm.contains(event.target)",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing overlay/dropdown runtime wiring: {snippet}"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_layout_metrics_hook_returns_dynamic_bounding_rect_fields() {
+        for snippet in [
+            "window.__rustomiumLayoutMetrics = function ()",
+            "top: metrics.top",
+            "left: metrics.left",
+            "right: metrics.right",
+            "overlayOpen: metrics.overlayOpen",
+            "viewportRect.top - shellRect.top",
+            "viewportRect.left - shellRect.left",
+            "ui.sidePanel.getBoundingClientRect().width",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(snippet),
+                "missing dynamic layout metrics piece: {snippet}"
             );
         }
     }
