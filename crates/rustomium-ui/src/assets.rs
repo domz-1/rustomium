@@ -1,0 +1,357 @@
+//! Embedded browser chrome shell HTML/CSS/JS assets and safe rendering helpers.
+
+use crate::error::UiError;
+use crate::ipc::{UiStateSnapshot, serialize_snapshot};
+
+/// Marker in the shell template replaced with the serialized initial state.
+pub const STATE_PLACEHOLDER: &str = "__RUSTOMIUM_INITIAL_STATE_JSON__";
+
+/// Self-contained browser chrome shell with inline CSS and JavaScript.
+///
+/// The shell makes no external network requests and communicates with Rust
+/// through `window.ipc.postMessage` and `window.__rustomiumRender`.
+pub const CHROME_SHELL_HTML: &str = include_str!("../assets/shell.html");
+
+/// Escapes serialized `JSON` for safe embedding inside an inline `<script>`.
+///
+/// Characters that could terminate the script element or break older `JS`
+/// parsers are replaced with equivalent `JSON` unicode escapes, so the result
+/// remains valid `JSON` while being inert inside `HTML`.
+fn escape_json_for_inline_script(json: &str) -> String {
+    let mut escaped = String::with_capacity(json.len());
+    for character in json.chars() {
+        match character {
+            '<' => escaped.push_str("\\u003c"),
+            '>' => escaped.push_str("\\u003e"),
+            '&' => escaped.push_str("\\u0026"),
+            '\u{2028}' => escaped.push_str("\\u2028"),
+            '\u{2029}' => escaped.push_str("\\u2029"),
+            other => escaped.push(other),
+        }
+    }
+    escaped
+}
+
+fn inject_state(template: &str, initial_snapshot: &UiStateSnapshot) -> Result<String, UiError> {
+    if !template.contains(STATE_PLACEHOLDER) {
+        return Err(UiError::MissingPlaceholder(STATE_PLACEHOLDER));
+    }
+    let json = serialize_snapshot(initial_snapshot)?;
+    let safe_json = escape_json_for_inline_script(&json);
+    Ok(template.replacen(STATE_PLACEHOLDER, &safe_json, 1))
+}
+
+/// Renders the chrome shell `HTML` with the initial snapshot injected as safe `JSON`.
+///
+/// # Errors
+///
+/// Returns [`UiError::Serialization`] if the snapshot cannot be serialized or
+/// [`UiError::MissingPlaceholder`] if the embedded template is malformed.
+pub fn render_shell_html(initial_snapshot: &UiStateSnapshot) -> Result<String, UiError> {
+    inject_state(CHROME_SHELL_HTML, initial_snapshot)
+}
+
+#[cfg(test)]
+mod tests {
+    use rustomium_core::{TabLayout, ThemeMode, WorkspaceId};
+    use rustomium_tabs::Workspace;
+
+    use super::{
+        CHROME_SHELL_HTML, STATE_PLACEHOLDER, escape_json_for_inline_script, inject_state,
+        render_shell_html,
+    };
+    use crate::error::UiError;
+    use crate::ipc::{OmniboxSuggestion, ShieldSummary, SidePanel, SuggestionSource, UiStateSnapshot};
+
+    fn base_snapshot() -> UiStateSnapshot {
+        let workspace_id = WorkspaceId::new();
+        UiStateSnapshot {
+            profile_name: "Work".to_owned(),
+            incognito: false,
+            tab_layout: TabLayout::Horizontal,
+            theme: ThemeMode::Dark,
+            workspaces: vec![Workspace {
+                id: workspace_id,
+                name: "Work".to_owned(),
+                icon: "briefcase".to_owned(),
+                color: "#7c9cff".to_owned(),
+            }],
+            active_workspace_id: workspace_id,
+            active_url: "https://example.com".to_owned(),
+            active_title: "Example".to_owned(),
+            shield: ShieldSummary {
+                enabled: true,
+                total_blocked: 12,
+                site_blocked: 2,
+                upgraded_https: 1,
+                stripped_params: 3,
+            },
+            suggestions: vec![OmniboxSuggestion {
+                title: "Example".to_owned(),
+                url: "https://example.com".to_owned(),
+                source: SuggestionSource::History,
+            }],
+            ..UiStateSnapshot::default()
+        }
+    }
+
+    #[test]
+    fn render_shell_html_injects_snapshot_and_removes_placeholder() {
+        let snapshot = base_snapshot();
+        let html = render_shell_html(&snapshot).expect("shell renders");
+        assert!(!html.contains(STATE_PLACEHOLDER));
+        assert!(html.contains("window.__RUSTOMIUM_INITIAL_STATE__ = {"));
+        assert!(html.contains(r#""profile_name":"Work""#));
+        assert!(html.contains(r#""total_blocked":12"#));
+        assert!(html.len() > CHROME_SHELL_HTML.len());
+    }
+
+    #[test]
+    fn injected_state_remains_parseable_json_round_trip() {
+        let snapshot = base_snapshot();
+        let template = format!(
+            "<script>window.__RUSTOMIUM_INITIAL_STATE__ = {STATE_PLACEHOLDER};</script>"
+        );
+        let rendered = inject_state(&template, &snapshot).expect("template renders");
+        let prefix = "<script>window.__RUSTOMIUM_INITIAL_STATE__ = ";
+        let suffix = ";</script>";
+        let start = rendered.find(prefix).expect("prefix present") + prefix.len();
+        let end = rendered.rfind(suffix).expect("suffix present");
+        let raw_json = &rendered[start..end];
+        let decoded: UiStateSnapshot =
+            serde_json::from_str(raw_json).expect("injected JSON parses back");
+        assert_eq!(decoded, snapshot);
+    }
+
+    #[test]
+    fn render_shell_html_escapes_script_breaking_payloads() {
+        let malicious = "</script><script>alert(1)</script>&\u{2028}\u{2029}<!--";
+        let snapshot = UiStateSnapshot {
+            active_title: malicious.to_owned(),
+            active_url: malicious.to_owned(),
+            ..base_snapshot()
+        };
+        let html = render_shell_html(&snapshot).expect("shell renders");
+
+        assert!(!html.contains("</script><script>alert(1)"));
+        assert!(!html.contains('\u{2028}'));
+        assert!(!html.contains('\u{2029}'));
+        assert!(html.contains(r"\u003c/script\u003e\u003cscript\u003ealert(1)\u003c/script\u003e"));
+        assert!(html.contains(r"\u0026"));
+        assert!(html.contains(r"\u2028\u2029\u003c!--"));
+        assert_eq!(
+            html.matches("</script>").count(),
+            CHROME_SHELL_HTML.matches("</script>").count()
+        );
+
+        let template = format!(
+            "<script>window.__RUSTOMIUM_INITIAL_STATE__ = {STATE_PLACEHOLDER};</script>"
+        );
+        let rendered = inject_state(&template, &snapshot).expect("template renders");
+        let start = rendered.find("= ").expect("assignment present") + 2;
+        let end = rendered.rfind(";</script>").expect("suffix present");
+        let decoded: UiStateSnapshot =
+            serde_json::from_str(&rendered[start..end]).expect("escaped JSON parses back");
+        assert_eq!(decoded.active_title, malicious);
+    }
+
+    #[test]
+    fn escape_json_for_inline_script_handles_every_sensitive_character() {
+        assert_eq!(
+            escape_json_for_inline_script(r#"{"a":"<b>&</b>"}"#),
+            r#"{"a":"\u003cb\u003e\u0026\u003c/b\u003e"}"#
+        );
+        let line_sep = format!("a{}", '\u{2028}');
+        let paragraph_sep = format!("b{}", '\u{2029}');
+        assert_eq!(escape_json_for_inline_script(&line_sep), r"a\u2028");
+        assert_eq!(escape_json_for_inline_script(&paragraph_sep), r"b\u2029");
+        assert_eq!(escape_json_for_inline_script("plain"), "plain");
+    }
+
+    #[test]
+    fn missing_placeholder_returns_error() {
+        let error = inject_state("<html></html>", &base_snapshot())
+            .expect_err("missing placeholder must fail");
+        assert!(matches!(error, UiError::MissingPlaceholder(_)));
+        assert_eq!(
+            error.to_string(),
+            format!("shell template is missing placeholder: {STATE_PLACEHOLDER}")
+        );
+    }
+
+    #[test]
+    fn shell_has_zero_external_network_references() {
+        for forbidden in [
+            "http://",
+            "https://",
+            "//cdn",
+            "cdn.",
+            "<link",
+            "fetch(",
+            "XMLHttpRequest",
+            "WebSocket",
+            "import(",
+            "@import",
+            "src=\"",
+            "src='",
+        ] {
+            assert!(
+                !CHROME_SHELL_HTML.contains(forbidden),
+                "shell must not contain external reference: {forbidden}"
+            );
+        }
+        assert!(CHROME_SHELL_HTML.contains("window.ipc.postMessage(JSON.stringify(command))"));
+        assert!(CHROME_SHELL_HTML.contains("window.__rustomiumRender"));
+    }
+
+    #[test]
+    fn shell_contains_theme_and_layout_variables() {
+        assert!(CHROME_SHELL_HTML.contains(":root[data-theme=\"light\"]"));
+        assert!(CHROME_SHELL_HTML.contains("prefers-color-scheme: light"));
+        assert!(CHROME_SHELL_HTML.contains("--bg:"));
+        assert!(CHROME_SHELL_HTML.contains("--text:"));
+        assert!(CHROME_SHELL_HTML.contains("--accent:"));
+        assert!(CHROME_SHELL_HTML.contains("data-layout=\"horizontal\""));
+        assert!(CHROME_SHELL_HTML.contains("tab_layout === 'vertical'"));
+        assert!(CHROME_SHELL_HTML.contains("shell.dataset.layout"));
+    }
+
+    #[test]
+    fn shell_contains_command_palette_and_ctrl_k_shortcut() {
+        assert!(CHROME_SHELL_HTML.contains("id=\"palette\""));
+        assert!(CHROME_SHELL_HTML.contains("Command palette"));
+        assert!(CHROME_SHELL_HTML.contains("key === 'k'"));
+        assert!(CHROME_SHELL_HTML.contains("togglePalette"));
+        assert!(CHROME_SHELL_HTML.contains("run_command_palette"));
+        assert!(CHROME_SHELL_HTML.contains("Open AI sidebar"));
+        assert!(CHROME_SHELL_HTML.contains("Toggle Rustomium Shield"));
+        assert!(CHROME_SHELL_HTML.contains("Switch to vertical tabs"));
+        assert!(CHROME_SHELL_HTML.contains("Switch to horizontal tabs"));
+    }
+
+    #[test]
+    fn shell_contains_ai_sidebar_actions() {
+        assert!(CHROME_SHELL_HTML.contains("id=\"panel-body\""));
+        assert!(CHROME_SHELL_HTML.contains("data-panel=\"ai\""));
+        assert!(CHROME_SHELL_HTML.contains("Summarize"));
+        assert!(CHROME_SHELL_HTML.contains("Key points"));
+        assert!(CHROME_SHELL_HTML.contains("Translate"));
+        assert!(CHROME_SHELL_HTML.contains("Chat with page"));
+        assert!(CHROME_SHELL_HTML.contains("kind: 'summarize'"));
+        assert!(CHROME_SHELL_HTML.contains("kind: 'key_points'"));
+        assert!(CHROME_SHELL_HTML.contains("kind: 'translate'"));
+        assert!(CHROME_SHELL_HTML.contains("kind: 'chat'"));
+        assert!(CHROME_SHELL_HTML.contains("ai_prompt"));
+    }
+
+    #[test]
+    fn shell_contains_shield_and_ram_badges() {
+        assert!(CHROME_SHELL_HTML.contains("id=\"shield-badge\""));
+        assert!(CHROME_SHELL_HTML.contains("id=\"shield-count\""));
+        assert!(CHROME_SHELL_HTML.contains("Rustomium Shield"));
+        assert!(CHROME_SHELL_HTML.contains("toggle_shield"));
+        assert!(CHROME_SHELL_HTML.contains("id=\"ram-badge\""));
+        assert!(CHROME_SHELL_HTML.contains("estimated_saved_mb"));
+        assert!(CHROME_SHELL_HTML.contains("suspended"));
+        assert!(CHROME_SHELL_HTML.contains("MB"));
+    }
+
+    #[test]
+    fn shell_contains_navigation_omnibox_and_suggestions() {
+        assert!(CHROME_SHELL_HTML.contains("id=\"btn-back\""));
+        assert!(CHROME_SHELL_HTML.contains("id=\"btn-forward\""));
+        assert!(CHROME_SHELL_HTML.contains("id=\"btn-reload\""));
+        assert!(CHROME_SHELL_HTML.contains("go_back"));
+        assert!(CHROME_SHELL_HTML.contains("go_forward"));
+        assert!(CHROME_SHELL_HTML.contains("id=\"omnibox-form\""));
+        assert!(CHROME_SHELL_HTML.contains("id=\"suggestions\""));
+        assert!(CHROME_SHELL_HTML.contains("search_omnibox"));
+        assert!(CHROME_SHELL_HTML.contains("suggestion-source"));
+    }
+
+    #[test]
+    fn shell_contains_workspace_switcher_and_all_panels() {
+        assert!(CHROME_SHELL_HTML.contains("id=\"workspaces-horizontal\""));
+        assert!(CHROME_SHELL_HTML.contains("id=\"workspaces-vertical\""));
+        assert!(CHROME_SHELL_HTML.contains("switch_workspace"));
+        assert!(CHROME_SHELL_HTML.contains("create_workspace"));
+        for panel in [
+            "bookmarks",
+            "history",
+            "downloads",
+            "extensions",
+            "settings",
+            "ai",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(&format!("data-panel=\"{panel}\"")),
+                "missing panel toggle for {panel}"
+            );
+        }
+        for command in [
+            "new_tab",
+            "close_tab",
+            "activate_tab",
+            "toggle_pin",
+            "toggle_mute",
+            "suspend_tab",
+            "toggle_bookmark",
+            "toggle_tab_layout",
+            "reopen_closed_tab",
+            "open_panel",
+        ] {
+            assert!(
+                CHROME_SHELL_HTML.contains(command),
+                "missing IPC command in shell: {command}"
+            );
+        }
+    }
+
+    #[test]
+    fn shell_panel_state_and_accessibility_attributes_are_present() {
+        assert!(CHROME_SHELL_HTML.contains("role=\"tablist\""));
+        assert!(CHROME_SHELL_HTML.contains("role: 'tab'"));
+        assert!(CHROME_SHELL_HTML.contains("aria-selected"));
+        assert!(CHROME_SHELL_HTML.contains("aria-hidden"));
+        assert!(CHROME_SHELL_HTML.contains("aria-pressed"));
+        assert!(CHROME_SHELL_HTML.contains("aria-label"));
+        assert!(CHROME_SHELL_HTML.contains("focus-visible"));
+        assert!(CHROME_SHELL_HTML.contains("prefers-reduced-motion"));
+        assert!(CHROME_SHELL_HTML.contains("side-panel"));
+        assert!(CHROME_SHELL_HTML.contains("panel-backdrop"));
+        assert!(CHROME_SHELL_HTML.contains("open_panel"));
+    }
+
+    #[test]
+    fn rendered_shell_exposes_render_hook_and_initial_state() {
+        let html = render_shell_html(&base_snapshot()).expect("shell renders");
+        assert!(html.starts_with("<!doctype html>"));
+        assert!(html.contains("<meta charset=\"utf-8\">"));
+        assert!(html.contains("window.__rustomiumRender = function (snapshot)"));
+        assert!(html.contains("window.__RUSTOMIUM_INITIAL_STATE__ = "));
+        assert!(html.contains("hydrateIcons(document)"));
+        assert!(html.contains("bindEvents()"));
+        assert!(html.trim_end().ends_with("</html>"));
+    }
+
+    #[test]
+    fn snapshot_fields_reach_the_rendered_shell() {
+        let snapshot = UiStateSnapshot {
+            tab_layout: TabLayout::Vertical,
+            theme: ThemeMode::Light,
+            open_panel: SidePanel::Downloads,
+            suggestions: vec![OmniboxSuggestion {
+                title: "Rust docs".to_owned(),
+                url: "https://doc.rust-lang.org".to_owned(),
+                source: SuggestionSource::OpenTab,
+            }],
+            ..base_snapshot()
+        };
+        let html = render_shell_html(&snapshot).expect("shell renders");
+        assert!(html.contains(r#""tab_layout":"vertical""#));
+        assert!(html.contains(r#""theme":"light""#));
+        assert!(html.contains(r#""open_panel":"downloads""#));
+        assert!(html.contains(r#""source":"open_tab""#));
+        assert!(html.contains(r#""id":"#));
+    }
+}
