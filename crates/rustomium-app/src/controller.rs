@@ -14,8 +14,8 @@ use rustomium_shield::ShieldEngine;
 use rustomium_storage::{BrowserStore, SavedTab};
 use rustomium_tabs::{TabManager, now_unix_timestamp};
 use rustomium_ui::{
-    OmniboxSuggestion, RamSummary, ShieldSummary, SidePanel, SuggestionSource, TabSummary,
-    UiCommand, UiStateSnapshot, parse_command, serialize_snapshot,
+    OmniboxSuggestion, PasswordSummary, RamSummary, ShieldSummary, SidePanel, SuggestionSource,
+    TabSummary, UiCommand, UiStateSnapshot, parse_command, serialize_snapshot,
 };
 
 /// Maximum number of bookmarks, history entries, and downloads included in a UI snapshot.
@@ -23,6 +23,15 @@ const SNAPSHOT_LIST_LIMIT: usize = 100;
 
 /// Maximum number of bookmarks and history entries returned as Omnibox suggestions.
 const OMNIBOX_SOURCE_LIMIT: usize = 5;
+
+/// Minimum page zoom multiplier (25%).
+const MIN_ZOOM_LEVEL: f64 = 0.25;
+
+/// Maximum page zoom multiplier (500%).
+const MAX_ZOOM_LEVEL: f64 = 5.0;
+
+/// Zoom step applied by `ZoomIn` and `ZoomOut`.
+const ZOOM_STEP: f64 = 0.1;
 
 /// Unified live state for a single Rustomium browser profile.
 #[derive(Debug)]
@@ -45,6 +54,16 @@ pub struct AppController {
     pub open_panel: SidePanel,
     /// Most recent Omnibox autocomplete suggestions.
     pub last_suggestions: Vec<OmniboxSuggestion>,
+    /// Active page zoom multiplier, clamped to `[0.25, 5.0]`.
+    pub zoom_level: f64,
+    /// Whether the bookmarks bar is visible below the toolbar.
+    pub show_bookmarks_bar: bool,
+    /// Whether reader mode is active for the current page.
+    pub reader_mode: bool,
+    /// Active find-in-page query, if a search is open.
+    pub find_query: Option<String>,
+    /// Whether `DevTools` is open on the active content page.
+    pub dev_tools_open: bool,
 }
 
 impl AppController {
@@ -71,6 +90,11 @@ impl AppController {
             ai,
             open_panel: SidePanel::None,
             last_suggestions: Vec::new(),
+            zoom_level: 1.0,
+            show_bookmarks_bar: true,
+            reader_mode: false,
+            find_query: None,
+            dev_tools_open: false,
         }
     }
 
@@ -124,6 +148,9 @@ impl AppController {
     /// Returns an error when the command references a missing tab or workspace,
     /// or when a storage operation fails.
     pub fn handle_ui_command(&mut self, command: UiCommand) -> anyhow::Result<UiStateSnapshot> {
+        if self.handle_chrome_command(&command)? {
+            return Ok(self.snapshot());
+        }
         match command {
             UiCommand::NewTab { url, incognito } => {
                 self.open_new_tab(url.as_deref(), incognito)?;
@@ -197,9 +224,114 @@ impl AppController {
             UiCommand::RunCommandPalette { command_id } => {
                 self.run_palette_command(&command_id)?;
             }
+            UiCommand::FindInPage { .. }
+            | UiCommand::ClearFind
+            | UiCommand::SetZoom { .. }
+            | UiCommand::ZoomIn
+            | UiCommand::ZoomOut
+            | UiCommand::ZoomReset
+            | UiCommand::ToggleDevTools
+            | UiCommand::ToggleBookmarkBar
+            | UiCommand::ToggleReaderMode
+            | UiCommand::SavePassword { .. }
+            | UiCommand::DeletePassword { .. }
+            | UiCommand::PrintPage
+            | UiCommand::SavePage => {}
         }
 
         Ok(self.snapshot())
+    }
+
+    fn handle_chrome_command(&mut self, command: &UiCommand) -> anyhow::Result<bool> {
+        match command {
+            UiCommand::FindInPage { query, .. } => {
+                self.find_query = if query.trim().is_empty() {
+                    None
+                } else {
+                    Some(query.clone())
+                };
+            }
+            UiCommand::ClearFind => {
+                self.find_query = None;
+            }
+            UiCommand::SetZoom { level } => {
+                self.zoom_level = clamp_zoom(*level);
+            }
+            UiCommand::ZoomIn => {
+                self.zoom_level = clamp_zoom(self.zoom_level + ZOOM_STEP);
+            }
+            UiCommand::ZoomOut => {
+                self.zoom_level = clamp_zoom(self.zoom_level - ZOOM_STEP);
+            }
+            UiCommand::ZoomReset => {
+                self.zoom_level = 1.0;
+            }
+            UiCommand::ToggleDevTools => {
+                self.dev_tools_open = !self.dev_tools_open;
+            }
+            UiCommand::ToggleBookmarkBar => {
+                self.show_bookmarks_bar = !self.show_bookmarks_bar;
+            }
+            UiCommand::ToggleReaderMode => {
+                self.reader_mode = !self.reader_mode;
+            }
+            UiCommand::SavePassword {
+                origin,
+                username,
+                password,
+            } => {
+                self.save_password(origin, username, password)?;
+            }
+            UiCommand::DeletePassword { id } => {
+                let _ = self
+                    .store
+                    .delete_password(*id)
+                    .context("failed to delete saved password")?;
+            }
+            UiCommand::PrintPage => {
+                tracing::info!("print requested for active page");
+            }
+            UiCommand::SavePage => {
+                tracing::info!("save page requested for active page");
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    /// Returns the active tab's URL when it is an external `http` or `https` page.
+    #[must_use]
+    pub fn active_content_url(&self) -> Option<String> {
+        let tab = self.tabs.active_tab()?;
+        let url = tab.url.trim();
+        if url.is_empty() || is_internal_url(url) {
+            return None;
+        }
+        let lower = url.to_ascii_lowercase();
+        (lower.starts_with("http://") || lower.starts_with("https://")).then(|| tab.url.clone())
+    }
+
+    /// Returns the identifier of the active tab, if any.
+    #[must_use]
+    pub fn active_tab_id(&self) -> Option<TabId> {
+        self.tabs.active_tab_id()
+    }
+
+    fn save_password(
+        &mut self,
+        origin: &str,
+        username: &str,
+        password: &str,
+    ) -> anyhow::Result<()> {
+        let incognito_tab = self.tabs.active_tab().is_some_and(|tab| tab.incognito);
+        if self.profile.is_incognito() || incognito_tab || origin.trim().is_empty() {
+            return Ok(());
+        }
+        let _ = self
+            .store
+            .save_password(origin, username, password)
+            .context("failed to save password")?;
+        Ok(())
     }
 
     /// Parses a raw IPC command JSON string, executes it, and returns the snapshot JSON.
@@ -284,6 +416,25 @@ impl AppController {
                     tracing::warn!(%error, "failed to load downloads for snapshot");
                     Vec::new()
                 }),
+            zoom_level: self.zoom_level,
+            show_bookmarks_bar: self.show_bookmarks_bar,
+            reader_mode: self.reader_mode,
+            find_query: self.find_query.clone(),
+            passwords: self
+                .store
+                .list_passwords(None)
+                .unwrap_or_else(|error| {
+                    tracing::warn!(%error, "failed to load passwords for snapshot");
+                    Vec::new()
+                })
+                .into_iter()
+                .map(|entry| PasswordSummary {
+                    id: entry.id,
+                    origin: entry.origin,
+                    username: entry.username,
+                    updated_at: entry.updated_at,
+                })
+                .collect(),
         }
     }
 
@@ -800,6 +951,14 @@ fn host_from_url(raw: &str) -> Option<String> {
 fn is_internal_url(raw: &str) -> bool {
     let lower = raw.to_ascii_lowercase();
     lower.starts_with("rustomium://") || lower.starts_with("about:")
+}
+
+fn clamp_zoom(level: f64) -> f64 {
+    if level.is_finite() {
+        level.clamp(MIN_ZOOM_LEVEL, MAX_ZOOM_LEVEL)
+    } else {
+        1.0
+    }
 }
 
 fn page_title(url: &str, search_query: Option<&str>) -> String {

@@ -12,7 +12,7 @@ workspace = true
 
 [features]
 default = []
-gui = ["dep:tao", "dep:wry"]
+gui = ["dep:tao", "dep:wry", "dep:gtk"]
 
 [dependencies]
 anyhow.workspace = true
@@ -34,3 +34,6 @@ rustomium-cdp.workspace = true
 rustomium-ui.workspace = true
 tao = { workspace = true, optional = true }
 wry = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = { version = "0.18", optional = true }
