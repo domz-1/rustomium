@@ -8,10 +8,13 @@ use chrono::Utc;
 use rusqlite::{Connection, Row, params};
 
 use crate::error::StorageError;
-use crate::models::{Bookmark, DownloadRecord, DownloadStatus, HistoryEntry, SavedTab};
+use crate::models::{
+    AutofillProfile, Bookmark, DownloadRecord, DownloadStatus, HistoryEntry, PasswordEntry,
+    SavedTab,
+};
 
 /// Ordered list of schema migrations. Index + 1 is the schema version.
-const SCHEMA_MIGRATIONS: &[&str] = &[MIGRATION_V1];
+const SCHEMA_MIGRATIONS: &[&str] = &[MIGRATION_V1, MIGRATION_V2];
 
 const MIGRATION_V1: &str = r"
 CREATE TABLE IF NOT EXISTS history (
@@ -62,6 +65,36 @@ CREATE TABLE IF NOT EXISTS session_tabs (
 );
 ";
 
+const MIGRATION_V2: &str = r"
+CREATE TABLE IF NOT EXISTS store_meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS passwords (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    origin              TEXT    NOT NULL,
+    username            TEXT    NOT NULL,
+    password_obfuscated TEXT    NOT NULL,
+    updated_at          INTEGER NOT NULL,
+    UNIQUE (origin, username)
+);
+
+CREATE INDEX IF NOT EXISTS idx_passwords_origin
+    ON passwords (origin);
+
+CREATE TABLE IF NOT EXISTS autofill_profiles (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    full_name  TEXT    NOT NULL,
+    email      TEXT    NOT NULL,
+    phone      TEXT    NOT NULL,
+    address    TEXT    NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+";
+
+const OBFUSCATION_KEY_META: &str = "obfuscation_key";
+
 /// A handle to the embedded `SQLite` browser database.
 ///
 /// The store owns a single [`rusqlite::Connection`] and is therefore meant to
@@ -70,6 +103,7 @@ CREATE TABLE IF NOT EXISTS session_tabs (
 #[derive(Debug)]
 pub struct BrowserStore {
     conn: Connection,
+    obfuscation_key: String,
 }
 
 impl BrowserStore {
@@ -101,9 +135,33 @@ impl BrowserStore {
     }
 
     fn from_connection(conn: Connection) -> Result<Self, StorageError> {
-        let mut store = Self { conn };
+        let mut store = Self {
+            conn,
+            obfuscation_key: String::new(),
+        };
         store.migrate()?;
+        store.obfuscation_key = store.load_or_create_obfuscation_key()?;
         Ok(store)
+    }
+
+    /// Loads the persisted per-store obfuscation key, generating one on first use.
+    fn load_or_create_obfuscation_key(&self) -> Result<String, StorageError> {
+        let generated = uuid::Uuid::new_v4().to_string();
+        self.conn.execute(
+            "INSERT OR IGNORE INTO store_meta (key, value) VALUES (?1, ?2)",
+            params![OBFUSCATION_KEY_META, generated],
+        )?;
+        let key: String = self.conn.query_row(
+            "SELECT value FROM store_meta WHERE key = ?1",
+            [OBFUSCATION_KEY_META],
+            |row| row.get(0),
+        )?;
+        if key.is_empty() {
+            return Err(StorageError::InvalidData(
+                "store obfuscation key is empty".to_owned(),
+            ));
+        }
+        Ok(key)
     }
 
     /// Applies every migration newer than the current `PRAGMA user_version`.
@@ -513,6 +571,130 @@ impl BrowserStore {
         self.conn.execute("DELETE FROM session_tabs", [])?;
         Ok(())
     }
+
+    /// Saves a password for `(origin, username)`, replacing any existing entry.
+    ///
+    /// The password is stored XOR-obfuscated with the store's persisted key,
+    /// encoded as lowercase hex. Returns the row id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StorageError::Sqlite`] when the write fails.
+    pub fn save_password(
+        &self,
+        origin: &str,
+        username: &str,
+        plaintext_password: &str,
+    ) -> Result<i64, StorageError> {
+        let obfuscated = obfuscate_password(&self.obfuscation_key, plaintext_password);
+        let updated_at = now_timestamp();
+        let id = self.conn.query_row(
+            "INSERT INTO passwords (origin, username, password_obfuscated, updated_at)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(origin, username) DO UPDATE SET
+                 password_obfuscated = excluded.password_obfuscated,
+                 updated_at = excluded.updated_at
+             RETURNING id",
+            params![origin, username, obfuscated, updated_at],
+            |row| row.get(0),
+        )?;
+        Ok(id)
+    }
+
+    /// Lists saved passwords, optionally restricted to an exact `origin`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StorageError::Sqlite`] when the query fails.
+    pub fn list_passwords(
+        &self,
+        origin_filter: Option<&str>,
+    ) -> Result<Vec<PasswordEntry>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, origin, username, password_obfuscated, updated_at
+             FROM passwords
+             WHERE ?1 IS NULL OR origin = ?1
+             ORDER BY origin ASC, username ASC, id ASC",
+        )?;
+        let rows = stmt.query_map([origin_filter], password_from_row)?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// Decodes the plaintext password from a stored entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StorageError::InvalidData`] when the stored obfuscated value
+    /// is malformed or does not decode to valid UTF-8.
+    pub fn reveal_password(&self, entry: &PasswordEntry) -> Result<String, StorageError> {
+        deobfuscate_password(&self.obfuscation_key, &entry.password_obfuscated)
+    }
+
+    /// Deletes a saved password by id.
+    ///
+    /// Returns `true` when the entry existed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StorageError::Sqlite`] when the delete fails.
+    pub fn delete_password(&self, id: i64) -> Result<bool, StorageError> {
+        let removed = self
+            .conn
+            .execute("DELETE FROM passwords WHERE id = ?1", [id])?;
+        Ok(removed > 0)
+    }
+
+    /// Saves a new autofill profile and returns its row id.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StorageError::Sqlite`] when the insert fails.
+    pub fn save_autofill_profile(
+        &self,
+        full_name: &str,
+        email: &str,
+        phone: &str,
+        address: &str,
+    ) -> Result<i64, StorageError> {
+        let updated_at = now_timestamp();
+        let id = self.conn.query_row(
+            "INSERT INTO autofill_profiles (full_name, email, phone, address, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             RETURNING id",
+            params![full_name, email, phone, address, updated_at],
+            |row| row.get(0),
+        )?;
+        Ok(id)
+    }
+
+    /// Lists every saved autofill profile in creation order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StorageError::Sqlite`] when the query fails.
+    pub fn list_autofill_profiles(&self) -> Result<Vec<AutofillProfile>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, full_name, email, phone, address, updated_at
+             FROM autofill_profiles
+             ORDER BY id ASC",
+        )?;
+        let rows = stmt.query_map([], autofill_profile_from_row)?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// Deletes an autofill profile by id.
+    ///
+    /// Returns `true` when the profile existed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StorageError::Sqlite`] when the delete fails.
+    pub fn delete_autofill_profile(&self, id: i64) -> Result<bool, StorageError> {
+        let removed = self
+            .conn
+            .execute("DELETE FROM autofill_profiles WHERE id = ?1", [id])?;
+        Ok(removed > 0)
+    }
 }
 
 /// Configures pragmas shared by file-backed and in-memory databases.
@@ -578,6 +760,90 @@ fn bookmark_from_row(row: &Row<'_>) -> rusqlite::Result<Bookmark> {
     })
 }
 
+fn password_from_row(row: &Row<'_>) -> rusqlite::Result<PasswordEntry> {
+    Ok(PasswordEntry {
+        id: row.get(0)?,
+        origin: row.get(1)?,
+        username: row.get(2)?,
+        password_obfuscated: row.get(3)?,
+        updated_at: row.get(4)?,
+    })
+}
+
+fn autofill_profile_from_row(row: &Row<'_>) -> rusqlite::Result<AutofillProfile> {
+    Ok(AutofillProfile {
+        id: row.get(0)?,
+        full_name: row.get(1)?,
+        email: row.get(2)?,
+        phone: row.get(3)?,
+        address: row.get(4)?,
+        updated_at: row.get(5)?,
+    })
+}
+
+/// XORs `data` with `key` bytes in a repeating cycle.
+fn xor_with_key(data: &[u8], key: &[u8]) -> Vec<u8> {
+    data.iter()
+        .zip(key.iter().cycle())
+        .map(|(byte, key_byte)| byte ^ key_byte)
+        .collect()
+}
+
+const HEX_DIGITS: &[u8; 16] = b"0123456789abcdef";
+
+fn hex_encode(bytes: &[u8]) -> String {
+    let mut encoded = String::with_capacity(bytes.len() * 2);
+    for &byte in bytes {
+        encoded.push(char::from(HEX_DIGITS[usize::from(byte >> 4)]));
+        encoded.push(char::from(HEX_DIGITS[usize::from(byte & 0x0f)]));
+    }
+    encoded
+}
+
+fn hex_nibble(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn hex_decode(encoded: &str) -> Result<Vec<u8>, StorageError> {
+    let (pairs, remainder) = encoded.as_bytes().as_chunks::<2>();
+    if !remainder.is_empty() {
+        return Err(StorageError::InvalidData(
+            "stored password has odd hex length".to_owned(),
+        ));
+    }
+    let mut decoded = Vec::with_capacity(pairs.len());
+    for pair in pairs {
+        let high = hex_nibble(pair[0])
+            .ok_or_else(|| StorageError::InvalidData("invalid hex in stored password".to_owned()))?;
+        let low = hex_nibble(pair[1])
+            .ok_or_else(|| StorageError::InvalidData("invalid hex in stored password".to_owned()))?;
+        decoded.push((high << 4) | low);
+    }
+    Ok(decoded)
+}
+
+/// Obfuscates a plaintext password with the store key and hex-encodes it.
+///
+/// This is deterministic obfuscation, not cryptographic encryption; it keeps
+/// passwords from being stored as trivial plaintext without adding crypto
+/// dependencies.
+fn obfuscate_password(key: &str, plaintext: &str) -> String {
+    hex_encode(&xor_with_key(plaintext.as_bytes(), key.as_bytes()))
+}
+
+fn deobfuscate_password(key: &str, obfuscated: &str) -> Result<String, StorageError> {
+    let bytes = hex_decode(obfuscated)?;
+    let plaintext = xor_with_key(&bytes, key.as_bytes());
+    String::from_utf8(plaintext).map_err(|error| {
+        StorageError::InvalidData(format!("stored password is not valid UTF-8: {error}"))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
@@ -630,14 +896,14 @@ mod tests {
             let version: i64 = store
                 .conn
                 .query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 1);
+            assert_eq!(version, 2);
         }
         {
             let store = BrowserStore::open(&path)?;
             let version: i64 = store
                 .conn
                 .query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 1);
+            assert_eq!(version, 2);
             assert_eq!(store.recent_history(10)?.len(), 1);
         }
         remove_db_files(&path);
@@ -650,9 +916,11 @@ mod tests {
         let version: i64 = store
             .conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))?;
-        assert_eq!(version, 1);
+        assert_eq!(version, 2);
         assert_eq!(store.recent_history(10)?, Vec::new());
         assert_eq!(store.list_bookmarks(None)?, Vec::new());
+        assert_eq!(store.list_passwords(None)?, Vec::new());
+        assert_eq!(store.list_autofill_profiles()?, Vec::new());
         Ok(())
     }
 
@@ -964,6 +1232,171 @@ mod tests {
         )];
         store.save_session(&replacement)?;
         assert_eq!(store.load_session()?, replacement);
+        Ok(())
+    }
+
+    #[test]
+    fn password_save_and_reveal_round_trip() -> Result<(), StorageError> {
+        let store = BrowserStore::open_in_memory()?;
+        let id = store.save_password("https://example.com", "alice", "s3cret!")?;
+        let entries = store.list_passwords(None)?;
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].id, id);
+        assert_eq!(entries[0].origin, "https://example.com");
+        assert_eq!(entries[0].username, "alice");
+        assert_ne!(entries[0].password_obfuscated, "s3cret!");
+
+        let stored_raw: String = store.conn.query_row(
+            "SELECT password_obfuscated FROM passwords WHERE id = ?1",
+            [id],
+            |row| row.get(0),
+        )?;
+        assert_eq!(stored_raw, entries[0].password_obfuscated);
+        assert!(!stored_raw.contains("s3cret!"));
+        assert_eq!(store.reveal_password(&entries[0])?, "s3cret!");
+        Ok(())
+    }
+
+    #[test]
+    fn password_upsert_replaces_same_origin_and_username() -> Result<(), StorageError> {
+        let store = BrowserStore::open_in_memory()?;
+        let first_id = store.save_password("https://example.com", "alice", "old-pass")?;
+        let second_id = store.save_password("https://example.com", "alice", "new-pass")?;
+        assert_eq!(first_id, second_id);
+        let separate_id =
+            store.save_password("https://example.com", "bob", "bob-pass")?;
+        assert_ne!(first_id, separate_id);
+
+        let entries = store.list_passwords(None)?;
+        assert_eq!(entries.len(), 2);
+        let alice = entries
+            .iter()
+            .find(|entry| entry.username == "alice")
+            .ok_or_else(|| StorageError::InvalidData("missing alice".to_owned()))?;
+        assert_eq!(alice.id, first_id);
+        assert_eq!(store.reveal_password(alice)?, "new-pass");
+        Ok(())
+    }
+
+    #[test]
+    fn list_passwords_filters_by_origin() -> Result<(), StorageError> {
+        let store = BrowserStore::open_in_memory()?;
+        store.save_password("https://a.example", "alice", "a-pass")?;
+        store.save_password("https://b.example", "bob", "b-pass")?;
+        store.save_password("https://a.example", "carol", "c-pass")?;
+
+        assert_eq!(store.list_passwords(None)?.len(), 3);
+        let filtered = store.list_passwords(Some("https://a.example"))?;
+        assert_eq!(filtered.len(), 2);
+        assert!(filtered.iter().all(|entry| entry.origin == "https://a.example"));
+        assert_eq!(filtered[0].username, "alice");
+        assert_eq!(filtered[1].username, "carol");
+        assert_eq!(
+            store.list_passwords(Some("https://missing.example"))?,
+            Vec::new()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn delete_password_removes_entry() -> Result<(), StorageError> {
+        let store = BrowserStore::open_in_memory()?;
+        let id = store.save_password("https://example.com", "alice", "pass")?;
+        assert!(store.delete_password(id)?);
+        assert!(!store.delete_password(id)?);
+        assert_eq!(store.list_passwords(None)?, Vec::new());
+        Ok(())
+    }
+
+    #[test]
+    fn reveal_password_rejects_corrupted_data() -> Result<(), StorageError> {
+        let store = BrowserStore::open_in_memory()?;
+        let id = store.save_password("https://example.com", "alice", "pass")?;
+        store.conn.execute(
+            "UPDATE passwords SET password_obfuscated = 'zz' WHERE id = ?1",
+            [id],
+        )?;
+        let entry = store
+            .list_passwords(None)?
+            .into_iter()
+            .next()
+            .ok_or_else(|| StorageError::InvalidData("missing entry".to_owned()))?;
+        assert!(matches!(
+            store.reveal_password(&entry),
+            Err(StorageError::InvalidData(_))
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn password_obfuscation_round_trips_unicode_and_empty() -> Result<(), StorageError> {
+        let store = BrowserStore::open_in_memory()?;
+        let unicode = "p@ss-🔐-密码-ünïcode";
+        store.save_password("https://unicode.example", "u", unicode)?;
+        store.save_password("https://empty.example", "e", "")?;
+        let entries = store.list_passwords(None)?;
+        assert_eq!(entries.len(), 2);
+        for entry in &entries {
+            let expected = if entry.origin == "https://unicode.example" {
+                unicode
+            } else {
+                ""
+            };
+            assert_eq!(store.reveal_password(entry)?, expected);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn saved_password_survives_reopen_with_persisted_key() -> Result<(), StorageError> {
+        let path = temp_db_path();
+        let obfuscated = {
+            let store = BrowserStore::open(&path)?;
+            store.save_password("https://example.com", "alice", "persisted-secret")?;
+            store.list_passwords(None)?[0].password_obfuscated.clone()
+        };
+        {
+            let store = BrowserStore::open(&path)?;
+            let entries = store.list_passwords(None)?;
+            assert_eq!(entries.len(), 1);
+            assert_eq!(entries[0].password_obfuscated, obfuscated);
+            assert_eq!(store.reveal_password(&entries[0])?, "persisted-secret");
+        }
+        remove_db_files(&path);
+        Ok(())
+    }
+
+    #[test]
+    fn autofill_profiles_crud() -> Result<(), StorageError> {
+        let store = BrowserStore::open_in_memory()?;
+        let first = store.save_autofill_profile(
+            "Alice Example",
+            "alice@example.com",
+            "+1-555-0100",
+            "1 Main St",
+        )?;
+        let second = store.save_autofill_profile(
+            "Bob Example",
+            "bob@example.com",
+            "+1-555-0101",
+            "2 Side St",
+        )?;
+        assert!(first > 0 && second > first);
+
+        let profiles = store.list_autofill_profiles()?;
+        assert_eq!(profiles.len(), 2);
+        assert_eq!(profiles[0].id, first);
+        assert_eq!(profiles[0].full_name, "Alice Example");
+        assert_eq!(profiles[0].email, "alice@example.com");
+        assert_eq!(profiles[0].phone, "+1-555-0100");
+        assert_eq!(profiles[0].address, "1 Main St");
+        assert_eq!(profiles[1].id, second);
+
+        assert!(store.delete_autofill_profile(first)?);
+        assert!(!store.delete_autofill_profile(first)?);
+        let remaining = store.list_autofill_profiles()?;
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].id, second);
         Ok(())
     }
 }
