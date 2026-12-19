@@ -14,6 +14,7 @@ use std::{
 
 use anyhow::anyhow;
 use rustomium_core::{TabId, TabLayout};
+use rustomium_net::ShieldDecision;
 use rustomium_tabs::now_unix_timestamp;
 use rustomium_ui::{SidePanel, UiCommand, UiStateSnapshot, parse_command, serialize_snapshot};
 use tao::{
@@ -27,7 +28,7 @@ use wry::{
     http::Request,
 };
 
-use crate::controller::AppController;
+use crate::controller::{AppController, host_from_url};
 
 /// How often the GUI checks for idle tabs eligible for RAM hibernation.
 const IDLE_CHECK_INTERVAL: Duration = Duration::from_secs(30);
@@ -148,6 +149,37 @@ const CONTENT_SHORTCUTS_SCRIPT: &str = r"
     }
   }
   window.addEventListener('keydown', handleShortcut, true);
+
+  var audibleMedia = [];
+  function mediaElement(target) {
+    if (!target || !target.tagName) return null;
+    var tag = String(target.tagName).toUpperCase();
+    return tag === 'AUDIO' || tag === 'VIDEO' ? target : null;
+  }
+  function notifyAudible() {
+    send({
+      type: 'run_command_palette',
+      command_id: audibleMedia.length > 0
+        ? '__rustomium_audible_on'
+        : '__rustomium_audible_off'
+    });
+  }
+  document.addEventListener('play', function (event) {
+    var media = mediaElement(event.target);
+    if (!media || audibleMedia.indexOf(media) !== -1) return;
+    audibleMedia.push(media);
+    if (audibleMedia.length === 1) notifyAudible();
+  }, true);
+  function stopAudio(event) {
+    var media = mediaElement(event.target);
+    if (!media) return;
+    var index = audibleMedia.indexOf(media);
+    if (index === -1) return;
+    audibleMedia.splice(index, 1);
+    if (audibleMedia.length === 0) notifyAudible();
+  }
+  document.addEventListener('pause', stopAudio, true);
+  document.addEventListener('ended', stopAudio, true);
 })();
 ";
 
@@ -486,6 +518,14 @@ impl GuiState {
                     }
                     return;
                 }
+                "__rustomium_audible_on" => {
+                    self.set_active_tab_audible(true);
+                    return;
+                }
+                "__rustomium_audible_off" => {
+                    self.set_active_tab_audible(false);
+                    return;
+                }
                 _ => {}
             }
         }
@@ -494,6 +534,11 @@ impl GuiState {
         match result {
             Ok(snapshot_json) => {
                 self.push_snapshot_json(&snapshot_json);
+                if let Ok(command) = &parsed
+                    && Self::dismisses_modal(command)
+                {
+                    self.modal_open.set(false);
+                }
                 let snapshot = self.controller.borrow().snapshot();
                 self.sync();
                 if let Ok(command) = parsed {
@@ -506,6 +551,30 @@ impl GuiState {
         }
     }
 
+    fn set_active_tab_audible(&self, audible: bool) {
+        let active_tab = self.controller.borrow().active_tab_id();
+        if let Some(tab_id) = active_tab {
+            self.controller
+                .borrow_mut()
+                .set_tab_audible(tab_id, audible);
+            self.render_shell_state();
+        }
+    }
+
+    fn dismisses_modal(command: &UiCommand) -> bool {
+        matches!(
+            command,
+            UiCommand::Navigate { .. }
+                | UiCommand::ActivateTab { .. }
+                | UiCommand::NewTab { .. }
+                | UiCommand::CloseTab { .. }
+                | UiCommand::GoBack
+                | UiCommand::GoForward
+                | UiCommand::Reload
+                | UiCommand::SwitchWorkspace { .. }
+        )
+    }
+
     fn execute_command(self: &Rc<Self>, command: &UiCommand) {
         let result = self
             .controller
@@ -515,6 +584,9 @@ impl GuiState {
             Ok(snapshot) => match serialize_snapshot(&snapshot) {
                 Ok(snapshot_json) => {
                     self.push_snapshot_json(&snapshot_json);
+                    if Self::dismisses_modal(command) {
+                        self.modal_open.set(false);
+                    }
                     self.sync();
                     self.apply_command_effects(command, &snapshot);
                 }
@@ -609,7 +681,7 @@ impl GuiState {
                 continue;
             }
 
-            match self.create_content_view(url, *rect, &snapshot) {
+            match self.create_content_view(*tab_id, url, *rect, &snapshot) {
                 Ok(entry) => {
                     content.insert(*tab_id, entry);
                 }
@@ -622,26 +694,63 @@ impl GuiState {
 
     fn create_content_view(
         self: &Rc<Self>,
+        tab_id: TabId,
         url: &str,
         rect: Rect,
         snapshot: &UiStateSnapshot,
     ) -> anyhow::Result<ContentEntry> {
         let slot: ContentSlot = Rc::new(RefCell::new(None));
         let weak_slot = Rc::downgrade(&slot);
-        let navigation_controller = Rc::clone(&self.controller);
         let ipc_state = Rc::clone(self);
+        let navigation_state = Rc::clone(self);
+        let title_state = Rc::clone(self);
+        let new_window_state = Rc::clone(self);
 
         let builder = WebViewBuilder::new()
+            .with_devtools(true)
             .with_url(url)
             .with_bounds(rect)
             .with_initialization_script(CONTENT_SHORTCUTS_SCRIPT)
             .with_ipc_handler(move |request: Request<String>| {
                 ipc_state.handle_ipc(request.body().as_str());
             })
+            .with_document_title_changed_handler(move |title: String| {
+                title_state
+                    .controller
+                    .borrow_mut()
+                    .sync_tab_title(tab_id, title);
+                title_state.render_shell_state();
+            })
             .with_navigation_handler(move |navigated_url: String| {
-                let bundle = navigation_controller
+                let (allowed, target_url) = if external_url(&navigated_url).is_some() {
+                    let mut controller = navigation_state.controller.borrow_mut();
+                    let current_url = controller.tabs.tab(tab_id).map(|tab| tab.url.clone());
+                    if current_url.as_deref() == Some(navigated_url.as_str()) {
+                        (true, navigated_url)
+                    } else {
+                        let page_host = current_url.as_deref().and_then(host_from_url);
+                        match controller
+                            .shield
+                            .evaluate(&navigated_url, page_host.as_deref())
+                        {
+                            ShieldDecision::Allow { cleaned_url, .. } => {
+                                controller.sync_tab_url(tab_id, cleaned_url.clone());
+                                (true, cleaned_url)
+                            }
+                            ShieldDecision::Block { .. } => (false, navigated_url),
+                        }
+                    }
+                } else {
+                    (true, navigated_url)
+                };
+                if !allowed {
+                    return false;
+                }
+                navigation_state.render_shell_state();
+                let bundle = navigation_state
+                    .controller
                     .borrow()
-                    .injections_for_url(&navigated_url);
+                    .injections_for_url(&target_url);
                 if !bundle.is_empty()
                     && let Some(slot) = weak_slot.upgrade()
                     && let Some(webview) = slot.borrow().as_ref()
@@ -649,11 +758,28 @@ impl GuiState {
                 {
                     tracing::warn!(
                         %error,
-                        %navigated_url,
+                        %target_url,
                         "failed to inject userscripts on navigation"
                     );
                 }
                 true
+            })
+            .with_new_window_req_handler(move |target_url: String| {
+                let result = new_window_state
+                    .controller
+                    .borrow_mut()
+                    .open_url_in_new_tab(target_url);
+                match result {
+                    Ok(_) => {
+                        new_window_state.modal_open.set(false);
+                        new_window_state.render_shell_state();
+                        new_window_state.sync();
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "failed to open new window request in a tab");
+                    }
+                }
+                false
             });
 
         let webview = self.surface.build(builder, &self.window)?;
@@ -726,10 +852,16 @@ impl GuiState {
         let Some(entry) = content.get_mut(&tab_id) else {
             return;
         };
-        if entry.current_url == url {
+        let slot = Rc::clone(&entry.slot);
+        let live_url = slot
+            .borrow()
+            .as_ref()
+            .and_then(|webview| webview.url().ok());
+        let current_url = live_url.as_deref().unwrap_or(entry.current_url.as_str());
+        if current_url == url {
+            url.clone_into(&mut entry.current_url);
             return;
         }
-        let slot = Rc::clone(&entry.slot);
         let load_result = slot.borrow().as_ref().map(|webview| webview.load_url(url));
         match load_result {
             Some(Ok(())) => {
