@@ -1536,8 +1536,8 @@ fn configure_low_memory_pressure() {
     {
         let mut settings = webkit2gtk::MemoryPressureSettings::new();
         settings.set_memory_limit(128);
-        settings.set_conservative_threshold(0.65);
         settings.set_strict_threshold(0.85);
+        settings.set_conservative_threshold(0.65);
         settings.set_poll_interval(5.0);
         settings.set_kill_threshold(0.0);
         webkit2gtk::WebsiteDataManager::set_memory_pressure_settings(&mut settings);
