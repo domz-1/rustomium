@@ -151,6 +151,9 @@ impl AppController {
         if self.handle_chrome_command(&command)? {
             return Ok(self.snapshot());
         }
+        if clears_omnibox_suggestions(&command) {
+            self.last_suggestions.clear();
+        }
         match command {
             UiCommand::NewTab { url, incognito } => {
                 self.open_new_tab(url.as_deref(), incognito)?;
@@ -315,6 +318,114 @@ impl AppController {
     #[must_use]
     pub fn active_tab_id(&self) -> Option<TabId> {
         self.tabs.active_tab_id()
+    }
+
+    /// Updates the title of a tab from the live document title.
+    ///
+    /// Title changes reuse [`TabManager::navigate_tab`] with the tab's current
+    /// URL; the duplicate-navigation guard keeps the URL out of back history.
+    /// Empty titles are ignored so a transient document state cannot erase a
+    /// meaningful title.
+    pub fn sync_tab_title(&mut self, tab_id: TabId, title: String) {
+        if title.trim().is_empty() {
+            return;
+        }
+        let Some(tab) = self.tabs.tab(tab_id) else {
+            return;
+        };
+        if tab.title == title {
+            return;
+        }
+        let url = tab.url.clone();
+        if let Err(error) = self
+            .tabs
+            .navigate_tab(tab_id, url, title, now_unix_timestamp())
+        {
+            tracing::warn!(%error, "failed to sync tab title");
+        }
+    }
+
+    /// Updates a tab's URL after a link navigation inside the content view.
+    ///
+    /// The previous URL is pushed onto the tab's back history and the visit is
+    /// recorded for non-incognito tabs, mirroring Omnibox navigation.
+    pub fn sync_tab_url(&mut self, tab_id: TabId, url: String) {
+        let Some(tab) = self.tabs.tab(tab_id) else {
+            return;
+        };
+        if tab.url == url {
+            return;
+        }
+        let incognito = tab.incognito;
+        let title = page_title(&url, None);
+        let history_url = url.clone();
+        if let Err(error) = self
+            .tabs
+            .navigate_tab(tab_id, url, title.clone(), now_unix_timestamp())
+        {
+            tracing::warn!(%error, "failed to sync tab URL");
+            return;
+        }
+        if !self.profile.is_incognito()
+            && !incognito
+            && !is_internal_url(&history_url)
+            && let Err(error) = self.store.record_visit(&history_url, &title)
+        {
+            tracing::warn!(%error, "failed to record link navigation history");
+        }
+    }
+
+    /// Records whether a tab is currently producing audio.
+    pub fn set_tab_audible(&mut self, tab_id: TabId, audible: bool) {
+        if let Err(error) = self.tabs.set_audible(tab_id, audible) {
+            tracing::warn!(%error, "failed to update tab audible state");
+        }
+    }
+
+    /// Opens `url` in a new tab in the active workspace.
+    ///
+    /// Used for `target="_blank"` links so a page cannot spawn a native
+    /// secondary window. The URL is passed through the Shield first.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the Shield blocks the request or the new tab
+    /// cannot be created or navigated.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "target URLs arrive owned from the webview new-window callback"
+    )]
+    pub fn open_url_in_new_tab(&mut self, url: String) -> anyhow::Result<TabId> {
+        let resolved = self.omnibox.resolve(&url);
+        let resolved_url = resolved.url().to_string();
+        let page_host = self
+            .tabs
+            .active_tab()
+            .and_then(|tab| host_from_url(&tab.url));
+        let ShieldDecision::Allow { cleaned_url, .. } =
+            self.shield.evaluate(&resolved_url, page_host.as_deref())
+        else {
+            anyhow::bail!("Rustomium Shield blocked new tab navigation to {resolved_url}");
+        };
+
+        let title = page_title(&cleaned_url, resolved.search_query());
+        let tab_id = self
+            .tabs
+            .open_tab(cleaned_url.clone(), None, self.profile.is_incognito())?;
+        self.tabs.navigate_tab(
+            tab_id,
+            cleaned_url.clone(),
+            title.clone(),
+            now_unix_timestamp(),
+        )?;
+
+        let tab_is_incognito = self.tabs.tab(tab_id).is_some_and(|tab| tab.incognito);
+        if !self.profile.is_incognito() && !tab_is_incognito && !is_internal_url(&cleaned_url) {
+            self.store
+                .record_visit(&cleaned_url, &title)
+                .context("failed to record new tab browsing history")?;
+        }
+        Ok(tab_id)
     }
 
     fn save_password(
@@ -911,6 +1022,20 @@ impl CdpBackend for &mut AppController {
     }
 }
 
+fn clears_omnibox_suggestions(command: &UiCommand) -> bool {
+    matches!(
+        command,
+        UiCommand::Navigate { .. }
+            | UiCommand::ActivateTab { .. }
+            | UiCommand::NewTab { .. }
+            | UiCommand::CloseTab { .. }
+            | UiCommand::GoBack
+            | UiCommand::GoForward
+            | UiCommand::Reload
+            | UiCommand::SwitchWorkspace { .. }
+    )
+}
+
 fn profile_directory_component(name: &str) -> String {
     let trimmed = name.trim();
     if trimmed.is_empty() {
@@ -928,7 +1053,7 @@ fn profile_directory_component(name: &str) -> String {
         .collect()
 }
 
-fn host_from_url(raw: &str) -> Option<String> {
+pub(crate) fn host_from_url(raw: &str) -> Option<String> {
     let (_, rest) = raw.split_once("://")?;
     let authority = rest.split(['/', '?', '#']).next()?;
     let authority = authority

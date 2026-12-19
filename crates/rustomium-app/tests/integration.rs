@@ -882,3 +882,133 @@ fn password_commands_persist_metadata_without_exposing_plaintext() {
         Vec::new()
     );
 }
+
+#[test]
+fn navigate_clears_stale_omnibox_suggestions() {
+    let mut controller = fresh_controller_with_home();
+    let snap = apply(
+        &mut controller,
+        UiCommand::SearchOmnibox {
+            query: "example".to_owned(),
+        },
+    );
+    assert_ne!(snap.suggestions, Vec::new());
+    assert_ne!(controller.last_suggestions, Vec::new());
+
+    let snap = navigate(&mut controller, "https://example.com/");
+    assert_eq!(snap.suggestions, Vec::new());
+    assert_eq!(controller.last_suggestions, Vec::new());
+}
+
+#[test]
+fn sync_tab_title_updates_snapshot_without_duplicating_history() {
+    let mut controller = fresh_controller_with_home();
+    let snap = navigate(&mut controller, "https://example.com/page");
+    let tab_id = snap
+        .tabs
+        .iter()
+        .find(|tab| tab.active)
+        .expect("active tab")
+        .id;
+
+    controller.sync_tab_title(tab_id, "Example Page".to_owned());
+    let snap = controller.snapshot();
+    assert_eq!(snap.active_title, "Example Page");
+    assert_eq!(
+        snap.tabs
+            .iter()
+            .find(|tab| tab.id == tab_id)
+            .expect("tab exists")
+            .title,
+        "Example Page"
+    );
+    assert!(snap.can_go_back);
+
+    let snap = apply(&mut controller, UiCommand::GoBack);
+    assert_eq!(snap.active_url, "rustomium://newtab");
+}
+
+#[test]
+fn sync_tab_url_updates_omnibox_and_records_link_history() {
+    let mut controller = fresh_controller_with_home();
+    let snap = navigate(&mut controller, "https://one.example/");
+    let tab_id = snap
+        .tabs
+        .iter()
+        .find(|tab| tab.active)
+        .expect("active tab")
+        .id;
+
+    controller.sync_tab_url(tab_id, "https://two.example/link".to_owned());
+    let snap = controller.snapshot();
+    assert_eq!(snap.active_url, "https://two.example/link");
+    assert_eq!(snap.active_title, "two.example");
+    assert!(snap.can_go_back);
+    assert!(
+        controller
+            .store
+            .recent_history(10)
+            .expect("history loads")
+            .iter()
+            .any(|entry| entry.url == "https://two.example/link")
+    );
+
+    let snap = apply(&mut controller, UiCommand::GoBack);
+    assert_eq!(snap.active_url, "https://one.example/");
+}
+
+#[test]
+fn set_tab_audible_reflects_in_snapshot() {
+    let mut controller = fresh_controller_with_home();
+    let snap = navigate(&mut controller, "https://media.example/");
+    let tab_id = snap
+        .tabs
+        .iter()
+        .find(|tab| tab.active)
+        .expect("active tab")
+        .id;
+
+    controller.set_tab_audible(tab_id, true);
+    let snap = controller.snapshot();
+    assert!(
+        snap.tabs
+            .iter()
+            .find(|tab| tab.id == tab_id)
+            .expect("tab exists")
+            .audible
+    );
+
+    controller.set_tab_audible(tab_id, false);
+    let snap = controller.snapshot();
+    assert!(
+        !snap
+            .tabs
+            .iter()
+            .find(|tab| tab.id == tab_id)
+            .expect("tab exists")
+            .audible
+    );
+}
+
+#[test]
+fn open_url_in_new_tab_activates_and_records_history() {
+    let mut controller = fresh_controller_with_home();
+    let tab_id = controller
+        .open_url_in_new_tab("https://newtab.example/article".to_owned())
+        .expect("new tab opens");
+
+    let snap = controller.snapshot();
+    assert_eq!(snap.tabs.len(), 2);
+    assert_eq!(snap.active_url, "https://newtab.example/article");
+    assert_eq!(snap.active_title, "newtab.example");
+    let active = snap.tabs.iter().find(|tab| tab.active).expect("active tab");
+    assert_eq!(active.id, tab_id);
+    assert!(
+        controller
+            .store
+            .recent_history(10)
+            .expect("history loads")
+            .iter()
+            .any(|entry| entry.url == "https://newtab.example/article")
+    );
+}
