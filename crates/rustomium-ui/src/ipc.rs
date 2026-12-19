@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::error::UiError;
 
 /// A command sent from the `WebView` UI to the Rust backend.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum UiCommand {
     /// Opens a new tab, optionally at a URL and in incognito mode.
@@ -108,6 +108,50 @@ pub enum UiCommand {
         /// Stable identifier of the command to run.
         command_id: String,
     },
+    /// Searches the active page for a query string, continuing forward or backward.
+    FindInPage {
+        /// Text to locate in the active page.
+        query: String,
+        /// Whether to search forward from the current match.
+        forward: bool,
+    },
+    /// Clears the active find-in-page query and its highlights.
+    ClearFind,
+    /// Sets the active page zoom factor to an explicit level.
+    SetZoom {
+        /// Zoom multiplier where `1.0` represents 100%.
+        level: f64,
+    },
+    /// Increases the active page zoom by one step.
+    ZoomIn,
+    /// Decreases the active page zoom by one step.
+    ZoomOut,
+    /// Resets the active page zoom to 100%.
+    ZoomReset,
+    /// Toggles developer tools for the active page.
+    ToggleDevTools,
+    /// Toggles visibility of the bookmarks bar under the toolbar.
+    ToggleBookmarkBar,
+    /// Toggles reader mode for the active page.
+    ToggleReaderMode,
+    /// Saves a site credential for autofill.
+    SavePassword {
+        /// Origin associated with the credential.
+        origin: String,
+        /// Account username for the origin.
+        username: String,
+        /// Plaintext password submitted to the backend for secure storage only.
+        password: String,
+    },
+    /// Deletes a saved credential by identifier.
+    DeletePassword {
+        /// Identifier of the stored credential to remove.
+        id: i64,
+    },
+    /// Opens the print dialog for the active page.
+    PrintPage,
+    /// Saves the active page to disk.
+    SavePage,
 }
 
 /// The AI action requested from the sidebar.
@@ -144,6 +188,8 @@ pub enum SidePanel {
     Downloads,
     /// Userscripts and CSS extensions.
     Extensions,
+    /// Saved site credentials.
+    Passwords,
     /// Browser settings.
     Settings,
 }
@@ -258,8 +304,36 @@ impl RamSummary {
     }
 }
 
-/// Complete serializable browser chrome state rendered by the `WebView`.
+/// Safe public metadata for a saved credential.
+///
+/// Plaintext passwords are never included in [`UiStateSnapshot`] or exposed to
+/// the `WebView`; only this display metadata crosses the IPC boundary.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct PasswordSummary {
+    /// Identifier of the stored credential.
+    pub id: i64,
+    /// Origin the credential applies to.
+    pub origin: String,
+    /// Username associated with the credential.
+    pub username: String,
+    /// Unix timestamp in seconds of the last credential update.
+    pub updated_at: i64,
+}
+
+const fn default_zoom_level() -> f64 {
+    1.0
+}
+
+const fn default_show_bookmarks_bar() -> bool {
+    true
+}
+
+/// Complete serializable browser chrome state rendered by the `WebView`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "snapshot flags mirror independent browser UI toggles required by the protocol"
+)]
 pub struct UiStateSnapshot {
     /// Display name of the active profile.
     pub profile_name: String,
@@ -297,6 +371,51 @@ pub struct UiStateSnapshot {
     pub history: Vec<HistoryEntry>,
     /// Download records.
     pub downloads: Vec<DownloadRecord>,
+    /// Active page zoom multiplier where `1.0` is 100%.
+    #[serde(default = "default_zoom_level")]
+    pub zoom_level: f64,
+    /// Whether the bookmarks bar is visible below the toolbar.
+    #[serde(default = "default_show_bookmarks_bar")]
+    pub show_bookmarks_bar: bool,
+    /// Whether reader mode is active for the current page.
+    #[serde(default)]
+    pub reader_mode: bool,
+    /// Active find-in-page query, if a search is open.
+    #[serde(default)]
+    pub find_query: Option<String>,
+    /// Safe metadata for saved passwords; never contains plaintext secrets.
+    #[serde(default)]
+    pub passwords: Vec<PasswordSummary>,
+}
+
+impl Default for UiStateSnapshot {
+    fn default() -> Self {
+        Self {
+            profile_name: String::new(),
+            incognito: false,
+            tab_layout: TabLayout::default(),
+            theme: ThemeMode::default(),
+            workspaces: Vec::new(),
+            active_workspace_id: WorkspaceId::default(),
+            tabs: Vec::new(),
+            active_url: String::new(),
+            active_title: String::new(),
+            can_go_back: false,
+            can_go_forward: false,
+            shield: ShieldSummary::default(),
+            ram: RamSummary::default(),
+            open_panel: SidePanel::default(),
+            suggestions: Vec::new(),
+            bookmarks: Vec::new(),
+            history: Vec::new(),
+            downloads: Vec::new(),
+            zoom_level: default_zoom_level(),
+            show_bookmarks_bar: default_show_bookmarks_bar(),
+            reader_mode: false,
+            find_query: None,
+            passwords: Vec::new(),
+        }
+    }
 }
 
 /// Parses a raw `JSON` command received from the `WebView`.
@@ -328,8 +447,9 @@ mod tests {
     use serde_json::json;
 
     use super::{
-        AiAction, OmniboxSuggestion, RamSummary, ShieldSummary, SidePanel, SuggestionSource,
-        TabSummary, UiCommand, UiStateSnapshot, parse_command, serialize_snapshot,
+        AiAction, OmniboxSuggestion, PasswordSummary, RamSummary, ShieldSummary, SidePanel,
+        SuggestionSource, TabSummary, UiCommand, UiStateSnapshot, parse_command,
+        serialize_snapshot,
     };
     use crate::error::UiError;
 
@@ -414,6 +534,30 @@ mod tests {
             UiCommand::RunCommandPalette {
                 command_id: "toggle_shield".to_owned(),
             },
+            UiCommand::FindInPage {
+                query: "rustomium".to_owned(),
+                forward: true,
+            },
+            UiCommand::FindInPage {
+                query: "rustomium".to_owned(),
+                forward: false,
+            },
+            UiCommand::ClearFind,
+            UiCommand::SetZoom { level: 1.25 },
+            UiCommand::ZoomIn,
+            UiCommand::ZoomOut,
+            UiCommand::ZoomReset,
+            UiCommand::ToggleDevTools,
+            UiCommand::ToggleBookmarkBar,
+            UiCommand::ToggleReaderMode,
+            UiCommand::SavePassword {
+                origin: "https://example.com".to_owned(),
+                username: "alice".to_owned(),
+                password: "correct horse battery staple".to_owned(),
+            },
+            UiCommand::DeletePassword { id: 7 },
+            UiCommand::PrintPage,
+            UiCommand::SavePage,
         ]
     }
 
@@ -489,6 +633,16 @@ mod tests {
                 status: DownloadStatus::InProgress,
                 updated_at: 1_700_000_200,
             }],
+            zoom_level: 1.25,
+            show_bookmarks_bar: true,
+            reader_mode: true,
+            find_query: Some("rust".to_owned()),
+            passwords: vec![PasswordSummary {
+                id: 7,
+                origin: "https://example.com".to_owned(),
+                username: "alice".to_owned(),
+                updated_at: 1_700_000_300,
+            }],
         }
     }
 
@@ -510,6 +664,15 @@ mod tests {
             (UiCommand::Reload, "reload"),
             (UiCommand::ToggleTabLayout, "toggle_tab_layout"),
             (UiCommand::ToggleShield, "toggle_shield"),
+            (UiCommand::ClearFind, "clear_find"),
+            (UiCommand::ZoomIn, "zoom_in"),
+            (UiCommand::ZoomOut, "zoom_out"),
+            (UiCommand::ZoomReset, "zoom_reset"),
+            (UiCommand::ToggleDevTools, "toggle_dev_tools"),
+            (UiCommand::ToggleBookmarkBar, "toggle_bookmark_bar"),
+            (UiCommand::ToggleReaderMode, "toggle_reader_mode"),
+            (UiCommand::PrintPage, "print_page"),
+            (UiCommand::SavePage, "save_page"),
         ];
         for (command, expected) in cases {
             let value = serde_json::to_value(&command).expect("command serializes");
@@ -519,10 +682,9 @@ mod tests {
 
     #[test]
     fn new_tab_supports_null_and_string_urls() {
-        let with_url = parse_command(
-            r#"{"type":"new_tab","url":"https://example.com","incognito":true}"#,
-        )
-        .expect("new_tab parses");
+        let with_url =
+            parse_command(r#"{"type":"new_tab","url":"https://example.com","incognito":true}"#)
+                .expect("new_tab parses");
         assert_eq!(
             with_url,
             UiCommand::NewTab {
@@ -531,9 +693,8 @@ mod tests {
             }
         );
 
-        let without_url =
-            parse_command(r#"{"type":"new_tab","url":null,"incognito":false}"#)
-                .expect("new_tab with null url parses");
+        let without_url = parse_command(r#"{"type":"new_tab","url":null,"incognito":false}"#)
+            .expect("new_tab with null url parses");
         assert_eq!(
             without_url,
             UiCommand::NewTab {
@@ -628,12 +789,7 @@ mod tests {
                 Some("French"),
                 None,
             ),
-            (
-                AiAction::Chat,
-                "chat",
-                None,
-                Some("Summarize the article"),
-            ),
+            (AiAction::Chat, "chat", None, Some("Summarize the article")),
         ];
 
         for (action, kind, lang, prompt) in actions {
@@ -657,10 +813,8 @@ mod tests {
             } else {
                 payload.insert("prompt".to_owned(), serde_json::Value::Null);
             }
-            let parsed = parse_command(
-                &serde_json::Value::Object(payload).to_string(),
-            )
-            .expect("manual ai_prompt parses");
+            let parsed = parse_command(&serde_json::Value::Object(payload).to_string())
+                .expect("manual ai_prompt parses");
             assert_eq!(parsed, command);
         }
     }
@@ -674,6 +828,7 @@ mod tests {
             (SidePanel::History, "history"),
             (SidePanel::Downloads, "downloads"),
             (SidePanel::Extensions, "extensions"),
+            (SidePanel::Passwords, "passwords"),
             (SidePanel::Settings, "settings"),
         ];
         for (panel, name) in panels {
@@ -694,7 +849,10 @@ mod tests {
             raw,
             r#"{"type":"run_command_palette","command_id":"open_ai"}"#
         );
-        assert_eq!(parse_command(&raw).expect("palette command parses"), command);
+        assert_eq!(
+            parse_command(&raw).expect("palette command parses"),
+            command
+        );
     }
 
     #[test]
@@ -708,26 +866,24 @@ mod tests {
 
     #[test]
     fn unknown_command_type_is_rejected() {
-        let error = parse_command(r#"{"type":"launch_missiles"}"#)
-            .expect_err("unknown command must fail");
+        let error =
+            parse_command(r#"{"type":"launch_missiles"}"#).expect_err("unknown command must fail");
         assert!(matches!(error, UiError::InvalidIpcJson(_)));
     }
 
     #[test]
     fn missing_required_fields_are_rejected() {
-        let error = parse_command(r#"{"type":"close_tab"}"#)
-            .expect_err("missing tab_id must fail");
+        let error = parse_command(r#"{"type":"close_tab"}"#).expect_err("missing tab_id must fail");
         assert!(matches!(error, UiError::InvalidIpcJson(_)));
 
-        let error = parse_command(r#"{"type":"navigate"}"#)
-            .expect_err("missing input must fail");
+        let error = parse_command(r#"{"type":"navigate"}"#).expect_err("missing input must fail");
         assert!(matches!(error, UiError::InvalidIpcJson(_)));
     }
 
     #[test]
     fn parse_command_rejects_trailing_data() {
-        let error = parse_command(r#"{"type":"go_back"} trailing"#)
-            .expect_err("trailing data must fail");
+        let error =
+            parse_command(r#"{"type":"go_back"} trailing"#).expect_err("trailing data must fail");
         assert!(matches!(error, UiError::InvalidIpcJson(_)));
     }
 
@@ -757,6 +913,11 @@ mod tests {
             "bookmarks",
             "history",
             "downloads",
+            "zoom_level",
+            "show_bookmarks_bar",
+            "reader_mode",
+            "find_query",
+            "passwords",
         ] {
             assert!(object.contains_key(key), "missing snapshot field: {key}");
         }
@@ -766,6 +927,10 @@ mod tests {
         assert_eq!(value["shield"]["total_blocked"], json!(42));
         assert_eq!(value["ram"]["estimated_saved_mb"], json!(320));
         assert_eq!(value["suggestions"][0]["source"], json!("bookmark"));
+        assert_eq!(value["show_bookmarks_bar"], json!(true));
+        assert_eq!(value["reader_mode"], json!(true));
+        assert_eq!(value["find_query"], json!("rust"));
+        assert_eq!(value["passwords"][0]["username"], json!("alice"));
     }
 
     #[test]
@@ -823,5 +988,176 @@ mod tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn find_in_page_and_clear_find_parse_exact_payloads() {
+        let forward =
+            parse_command(r#"{"type":"find_in_page","query":"rustomium","forward":true}"#)
+                .expect("find_in_page forward parses");
+        assert_eq!(
+            forward,
+            UiCommand::FindInPage {
+                query: "rustomium".to_owned(),
+                forward: true,
+            }
+        );
+
+        let backward =
+            parse_command(r#"{"type":"find_in_page","query":"rustomium","forward":false}"#)
+                .expect("find_in_page backward parses");
+        assert_eq!(
+            backward,
+            UiCommand::FindInPage {
+                query: "rustomium".to_owned(),
+                forward: false,
+            }
+        );
+
+        assert_eq!(
+            parse_command(r#"{"type":"clear_find"}"#).expect("clear_find parses"),
+            UiCommand::ClearFind
+        );
+    }
+
+    #[test]
+    fn zoom_commands_parse_exact_payloads() {
+        assert_eq!(
+            parse_command(r#"{"type":"set_zoom","level":1.5}"#).expect("set_zoom parses"),
+            UiCommand::SetZoom { level: 1.5 }
+        );
+        assert_eq!(
+            parse_command(r#"{"type":"zoom_in"}"#).expect("zoom_in parses"),
+            UiCommand::ZoomIn
+        );
+        assert_eq!(
+            parse_command(r#"{"type":"zoom_out"}"#).expect("zoom_out parses"),
+            UiCommand::ZoomOut
+        );
+        assert_eq!(
+            parse_command(r#"{"type":"zoom_reset"}"#).expect("zoom_reset parses"),
+            UiCommand::ZoomReset
+        );
+    }
+
+    #[test]
+    fn chrome_toggle_commands_parse_exact_payloads() {
+        for (raw, expected) in [
+            (r#"{"type":"toggle_dev_tools"}"#, UiCommand::ToggleDevTools),
+            (
+                r#"{"type":"toggle_bookmark_bar"}"#,
+                UiCommand::ToggleBookmarkBar,
+            ),
+            (
+                r#"{"type":"toggle_reader_mode"}"#,
+                UiCommand::ToggleReaderMode,
+            ),
+            (r#"{"type":"print_page"}"#, UiCommand::PrintPage),
+            (r#"{"type":"save_page"}"#, UiCommand::SavePage),
+        ] {
+            assert_eq!(parse_command(raw).expect("toggle command parses"), expected);
+        }
+    }
+
+    #[test]
+    fn password_commands_parse_exact_payloads() {
+        let save = parse_command(
+            r#"{"type":"save_password","origin":"https://example.com","username":"alice","password":"s3cret"}"#,
+        )
+        .expect("save_password parses");
+        assert_eq!(
+            save,
+            UiCommand::SavePassword {
+                origin: "https://example.com".to_owned(),
+                username: "alice".to_owned(),
+                password: "s3cret".to_owned(),
+            }
+        );
+
+        let delete =
+            parse_command(r#"{"type":"delete_password","id":7}"#).expect("delete_password parses");
+        assert_eq!(delete, UiCommand::DeletePassword { id: 7 });
+    }
+
+    #[test]
+    fn snapshot_defaults_match_chrome_defaults() {
+        let snapshot = UiStateSnapshot::default();
+        assert!((snapshot.zoom_level - 1.0).abs() < f64::EPSILON);
+        assert!(snapshot.show_bookmarks_bar);
+        assert!(!snapshot.reader_mode);
+        assert_eq!(snapshot.find_query, None);
+        assert_eq!(snapshot.passwords, Vec::<PasswordSummary>::new());
+        assert_eq!(snapshot.open_panel, SidePanel::None);
+    }
+
+    #[test]
+    fn snapshot_deserializes_legacy_payload_without_chrome_fields() {
+        let mut value = serde_json::to_value(sample_snapshot()).expect("snapshot serializes");
+        let object = value.as_object_mut().expect("snapshot is an object");
+        for key in [
+            "zoom_level",
+            "show_bookmarks_bar",
+            "reader_mode",
+            "find_query",
+            "passwords",
+        ] {
+            object.remove(key);
+        }
+        let decoded: UiStateSnapshot =
+            serde_json::from_value(value).expect("legacy snapshot parses");
+        assert!((decoded.zoom_level - 1.0).abs() < f64::EPSILON);
+        assert!(decoded.show_bookmarks_bar);
+        assert!(!decoded.reader_mode);
+        assert_eq!(decoded.find_query, None);
+        assert_eq!(decoded.passwords, Vec::<PasswordSummary>::new());
+    }
+
+    #[test]
+    fn password_summary_serializes_only_safe_metadata() {
+        let summary = PasswordSummary {
+            id: 7,
+            origin: "https://example.com".to_owned(),
+            username: "alice".to_owned(),
+            updated_at: 1_700_000_300,
+        };
+        let value = serde_json::to_value(&summary).expect("password summary serializes");
+        assert_eq!(
+            value,
+            json!({
+                "id": 7,
+                "origin": "https://example.com",
+                "username": "alice",
+                "updated_at": 1_700_000_300_i64,
+            })
+        );
+        let object = value.as_object().expect("password summary is an object");
+        assert!(!object.contains_key("password"));
+        assert!(!object.contains_key("secret"));
+        assert_eq!(object.len(), 4);
+    }
+
+    #[test]
+    fn snapshot_password_entries_never_expose_plaintext() {
+        let snapshot = sample_snapshot();
+        let raw = serialize_snapshot(&snapshot).expect("snapshot serializes");
+        let value: serde_json::Value = serde_json::from_str(&raw).expect("snapshot is valid JSON");
+        let entry = &value["passwords"][0];
+        assert_eq!(entry["id"], json!(7));
+        assert_eq!(entry["origin"], json!("https://example.com"));
+        assert_eq!(entry["username"], json!("alice"));
+        assert_eq!(entry["updated_at"], json!(1_700_000_300));
+        assert!(entry.get("password").is_none());
+        assert!(!raw.contains("\"password\""));
+        assert!(!raw.contains("correct horse battery staple"));
+    }
+
+    #[test]
+    fn passwords_side_panel_serializes_with_chrome_name() {
+        let command = UiCommand::OpenPanel {
+            panel: SidePanel::Passwords,
+        };
+        let raw = serde_json::to_string(&command).expect("open_panel serializes");
+        assert_eq!(raw, r#"{"type":"open_panel","panel":"passwords"}"#);
+        assert_eq!(parse_command(&raw).expect("open_panel parses"), command);
     }
 }

@@ -8,103 +8,121 @@
   :root {
     --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-    --bg: #090c12;
-    --bg-elevated: rgba(17, 22, 32, 0.86);
-    --bg-solid: #111620;
-    --glass: rgba(13, 17, 25, 0.72);
-    --surface: rgba(255, 255, 255, 0.045);
-    --surface-hover: rgba(255, 255, 255, 0.085);
-    --surface-active: rgba(124, 156, 255, 0.16);
-    --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.15);
-    --border-accent: rgba(124, 156, 255, 0.45);
-    --text: #e9edf6;
-    --text-muted: #99a3b8;
-    --text-faint: #6c768c;
-    --accent: #7c9cff;
-    --accent-strong: #a8baff;
-    --accent-2: #b388ff;
-    --accent-contrast: #09101f;
-    --accent-soft: rgba(124, 156, 255, 0.16);
-    --success: #4ade80;
-    --success-soft: rgba(74, 222, 128, 0.13);
-    --success-border: rgba(74, 222, 128, 0.32);
-    --warning: #fbbf24;
-    --danger: #f87171;
-    --glow-a: rgba(124, 156, 255, 0.14);
-    --glow-b: rgba(179, 136, 255, 0.10);
-    --backdrop: rgba(2, 4, 10, 0.55);
-    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
-    --shadow-lg: 0 28px 70px rgba(0, 0, 0, 0.55);
+    --bg: #202124;
+    --bg-elevated: rgba(41, 42, 45, 0.96);
+    --bg-solid: #292a2d;
+    --glass: rgba(32, 33, 36, 0.86);
+    --chrome-frame: #1b1b1f;
+    --chrome-toolbar: #292a2d;
+    --content-bg: #202124;
+    --surface: rgba(255, 255, 255, 0.06);
+    --surface-hover: rgba(255, 255, 255, 0.10);
+    --surface-active: rgba(168, 199, 250, 0.18);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --border-accent: rgba(168, 199, 250, 0.5);
+    --text: #e8eaed;
+    --text-muted: #bdc1c6;
+    --text-faint: #9aa0a6;
+    --accent: #a8c7fa;
+    --accent-strong: #d3e3fd;
+    --accent-2: #7cacf8;
+    --accent-contrast: #062e6f;
+    --accent-soft: rgba(168, 199, 250, 0.16);
+    --success: #81c995;
+    --success-soft: rgba(129, 201, 149, 0.14);
+    --success-border: rgba(129, 201, 149, 0.34);
+    --warning: #fdd663;
+    --danger: #f28b82;
+    --glow-a: rgba(168, 199, 250, 0.10);
+    --glow-b: rgba(124, 172, 248, 0.08);
+    --backdrop: rgba(0, 0, 0, 0.5);
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.30);
+    --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.55);
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 18px;
     --radius-pill: 999px;
-    --titlebar-h: 42px;
+    --titlebar-h: 32px;
+    --tabstrip-h: 42px;
+    --toolbar-h: 46px;
+    --bookmarks-h: 34px;
+    --top-chrome-h: 154px;
     --sidebar-w: 256px;
+    --sidebar-active-w: 0px;
     --panel-w: 372px;
     --transition: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
     color-scheme: dark;
   }
 
   :root[data-theme="light"] {
-    --bg: #f2f5fb;
-    --bg-elevated: rgba(255, 255, 255, 0.88);
+    --bg: #f8f9fa;
+    --bg-elevated: rgba(255, 255, 255, 0.97);
     --bg-solid: #ffffff;
-    --glass: rgba(255, 255, 255, 0.74);
-    --surface: rgba(15, 23, 42, 0.045);
-    --surface-hover: rgba(15, 23, 42, 0.075);
-    --surface-active: rgba(74, 108, 247, 0.12);
-    --border: rgba(15, 23, 42, 0.09);
-    --border-strong: rgba(15, 23, 42, 0.16);
-    --border-accent: rgba(74, 108, 247, 0.45);
-    --text: #182033;
-    --text-muted: #55617a;
-    --text-faint: #7d879c;
-    --accent: #4d6cf7;
-    --accent-strong: #3b57dd;
-    --accent-2: #8b5cf6;
+    --glass: rgba(255, 255, 255, 0.84);
+    --chrome-frame: #dee1e6;
+    --chrome-toolbar: #ffffff;
+    --content-bg: #ffffff;
+    --surface: rgba(32, 33, 36, 0.055);
+    --surface-hover: rgba(32, 33, 36, 0.085);
+    --surface-active: rgba(11, 87, 208, 0.12);
+    --border: rgba(32, 33, 36, 0.10);
+    --border-strong: rgba(32, 33, 36, 0.18);
+    --border-accent: rgba(11, 87, 208, 0.45);
+    --text: #202124;
+    --text-muted: #5f6368;
+    --text-faint: #80868b;
+    --accent: #0b57d0;
+    --accent-strong: #0842a0;
+    --accent-2: #1a73e8;
     --accent-contrast: #ffffff;
-    --accent-soft: rgba(77, 108, 247, 0.12);
-    --success: #15803d;
-    --success-soft: rgba(21, 128, 61, 0.10);
-    --success-border: rgba(21, 128, 61, 0.28);
-    --glow-a: rgba(77, 108, 247, 0.12);
-    --glow-b: rgba(139, 92, 246, 0.09);
-    --backdrop: rgba(15, 23, 42, 0.32);
-    --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.08);
-    --shadow-lg: 0 28px 70px rgba(15, 23, 42, 0.18);
+    --accent-soft: rgba(11, 87, 208, 0.10);
+    --success: #188038;
+    --success-soft: rgba(24, 128, 56, 0.10);
+    --success-border: rgba(24, 128, 56, 0.28);
+    --warning: #b06000;
+    --danger: #d93025;
+    --glow-a: rgba(11, 87, 208, 0.08);
+    --glow-b: rgba(26, 115, 232, 0.06);
+    --backdrop: rgba(32, 33, 36, 0.32);
+    --shadow-sm: 0 2px 10px rgba(32, 33, 36, 0.08);
+    --shadow-lg: 0 24px 64px rgba(32, 33, 36, 0.2);
     color-scheme: light;
   }
 
   @media (prefers-color-scheme: light) {
     :root[data-theme="system"] {
-      --bg: #f2f5fb;
-      --bg-elevated: rgba(255, 255, 255, 0.88);
+      --bg: #f8f9fa;
+      --bg-elevated: rgba(255, 255, 255, 0.97);
       --bg-solid: #ffffff;
-      --glass: rgba(255, 255, 255, 0.74);
-      --surface: rgba(15, 23, 42, 0.045);
-      --surface-hover: rgba(15, 23, 42, 0.075);
-      --surface-active: rgba(74, 108, 247, 0.12);
-      --border: rgba(15, 23, 42, 0.09);
-      --border-strong: rgba(15, 23, 42, 0.16);
-      --border-accent: rgba(74, 108, 247, 0.45);
-      --text: #182033;
-      --text-muted: #55617a;
-      --text-faint: #7d879c;
-      --accent: #4d6cf7;
-      --accent-strong: #3b57dd;
-      --accent-2: #8b5cf6;
+      --glass: rgba(255, 255, 255, 0.84);
+      --chrome-frame: #dee1e6;
+      --chrome-toolbar: #ffffff;
+      --content-bg: #ffffff;
+      --surface: rgba(32, 33, 36, 0.055);
+      --surface-hover: rgba(32, 33, 36, 0.085);
+      --surface-active: rgba(11, 87, 208, 0.12);
+      --border: rgba(32, 33, 36, 0.10);
+      --border-strong: rgba(32, 33, 36, 0.18);
+      --border-accent: rgba(11, 87, 208, 0.45);
+      --text: #202124;
+      --text-muted: #5f6368;
+      --text-faint: #80868b;
+      --accent: #0b57d0;
+      --accent-strong: #0842a0;
+      --accent-2: #1a73e8;
       --accent-contrast: #ffffff;
-      --accent-soft: rgba(77, 108, 247, 0.12);
-      --success: #15803d;
-      --success-soft: rgba(21, 128, 61, 0.10);
-      --success-border: rgba(21, 128, 61, 0.28);
-      --glow-a: rgba(77, 108, 247, 0.12);
-      --glow-b: rgba(139, 92, 246, 0.09);
-      --backdrop: rgba(15, 23, 42, 0.32);
-      --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.08);
-      --shadow-lg: 0 28px 70px rgba(15, 23, 42, 0.18);
+      --accent-soft: rgba(11, 87, 208, 0.10);
+      --success: #188038;
+      --success-soft: rgba(24, 128, 56, 0.10);
+      --success-border: rgba(24, 128, 56, 0.28);
+      --warning: #b06000;
+      --danger: #d93025;
+      --glow-a: rgba(11, 87, 208, 0.08);
+      --glow-b: rgba(26, 115, 232, 0.06);
+      --backdrop: rgba(32, 33, 36, 0.32);
+      --shadow-sm: 0 2px 10px rgba(32, 33, 36, 0.08);
+      --shadow-lg: 0 24px 64px rgba(32, 33, 36, 0.2);
       color-scheme: light;
     }
   }
@@ -152,13 +170,18 @@
     height: 100vh;
     width: 100vw;
     overflow: hidden;
-    background:
-      radial-gradient(1100px 560px at 82% -12%, var(--glow-a), transparent 62%),
-      radial-gradient(900px 520px at 4% 112%, var(--glow-b), transparent 60%),
-      var(--bg);
+    background: var(--chrome-frame);
   }
   .sidebar { display: none; }
-  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+  .main {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--bg);
+  }
 
   .shell[data-layout="vertical"] { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
   .shell[data-layout="vertical"] .sidebar {
@@ -168,9 +191,7 @@
     min-height: 0;
     padding: 12px 10px;
     border-right: 1px solid var(--border);
-    background: var(--glass);
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    background: var(--chrome-frame);
   }
   .shell[data-layout="vertical"] .titlebar,
   .shell[data-layout="vertical"] .tabstrip-horizontal { display: none; }
@@ -179,7 +200,7 @@
   .brand-mark {
     width: 26px; height: 26px; border-radius: 9px; flex: none;
     display: grid; place-items: center;
-    font-weight: 800; font-size: 14px; color: #fff;
+    font-weight: 800; font-size: 14px; color: var(--accent-contrast);
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     box-shadow: 0 4px 14px var(--accent-soft);
   }
@@ -189,34 +210,31 @@
   .titlebar {
     display: flex; align-items: center; gap: 10px;
     min-height: var(--titlebar-h);
-    padding: 6px 12px;
+    padding: 4px 12px;
     border-bottom: 1px solid var(--border);
-    background: var(--glass);
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    background: var(--chrome-frame);
   }
   .titlebar-spacer { flex: 1; }
-  .profile-pill, .incognito-pill {
+  .incognito-pill {
     display: inline-flex; align-items: center; gap: 6px;
-    height: 26px; padding: 0 10px;
+    height: 24px; padding: 0 10px;
     border-radius: var(--radius-pill);
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text-muted);
-    font-size: 11.5px;
+    border: 1px solid var(--border-accent);
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-size: 11px;
     white-space: nowrap;
   }
-  .incognito-pill { color: var(--accent-strong); border-color: var(--border-accent); background: var(--accent-soft); }
   .incognito-pill .icon { width: 13px; height: 13px; }
 
   .ws-row { display: flex; align-items: center; gap: 5px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .ws-row::-webkit-scrollbar { display: none; }
   .ws-pill {
     display: inline-flex; align-items: center; gap: 6px;
-    height: 28px; padding: 0 11px 0 6px; flex: none;
+    height: 26px; padding: 0 10px 0 5px; flex: none;
     border: 1px solid transparent; border-radius: var(--radius-pill);
     background: transparent; color: var(--text-muted);
-    white-space: nowrap;
+    white-space: nowrap; font-size: 12px;
     transition: background var(--transition), color var(--transition), border-color var(--transition);
   }
   .ws-pill:hover { background: var(--surface-hover); color: var(--text); }
@@ -228,7 +246,7 @@
     line-height: 1;
   }
   .ws-add {
-    width: 26px; height: 26px; flex: none; display: grid; place-items: center;
+    width: 24px; height: 24px; flex: none; display: grid; place-items: center;
     border-radius: 50%; border: 1px dashed var(--border-strong);
     background: transparent; color: var(--text-faint);
     transition: background var(--transition), color var(--transition);
@@ -237,15 +255,15 @@
   .ws-add .icon { width: 13px; height: 13px; }
 
   .tabstrip-horizontal {
-    display: flex; align-items: center; gap: 4px;
-    min-height: 40px; padding: 5px 10px;
-    border-bottom: 1px solid var(--border);
-    background: var(--glass);
-    overflow-x: auto;
+    display: flex; align-items: flex-end; gap: 2px;
+    min-height: var(--tabstrip-h); padding: 6px 10px 0;
+    border-bottom: 0;
+    background: var(--chrome-frame);
+    overflow-x: auto; overflow-y: hidden;
     scrollbar-width: none;
   }
   .tabstrip-horizontal::-webkit-scrollbar { display: none; }
-  .tabstrip-empty { color: var(--text-faint); font-size: 12px; padding: 0 8px; white-space: nowrap; }
+  .tabstrip-empty { color: var(--text-faint); font-size: 12px; padding: 0 8px 9px; white-space: nowrap; }
   .vtabs { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; overflow-y: auto; padding-right: 2px; }
 
   .tab {
@@ -259,11 +277,30 @@
     user-select: none;
     transition: background var(--transition), color var(--transition), border-color var(--transition), opacity var(--transition);
   }
-  .tabstrip-horizontal .tab { flex: 0 1 200px; min-width: 118px; max-width: 220px; }
-  .tabstrip-horizontal .tab.active { flex: 0 1 232px; }
+  .tabstrip-horizontal .tab { flex: 0 1 204px; min-width: 118px; max-width: 224px; height: 36px; }
+  .tabstrip-horizontal .tab.active { flex: 0 1 236px; }
+  .tabstrip-horizontal .tab:not(.active) + .tab:not(.active)::before {
+    content: '';
+    position: absolute;
+    left: -2px;
+    top: 9px;
+    bottom: 9px;
+    width: 1px;
+    background: var(--border);
+  }
+  .tabstrip-horizontal .tab:hover::before,
+  .tabstrip-horizontal .tab:hover + .tab::before { opacity: 0; }
   .vtabs .tab { width: 100%; flex: none; height: 34px; }
   .tab:hover { background: var(--surface-hover); color: var(--text); }
-  .tab.active { background: var(--bg-elevated); border-color: var(--border); color: var(--text); box-shadow: var(--shadow-sm); }
+  .tab.active { color: var(--text); }
+  .tabstrip-horizontal .tab.active {
+    background: var(--chrome-toolbar);
+    border-color: transparent;
+    border-bottom: 0;
+    border-radius: 10px 10px 0 0;
+    box-shadow: none;
+  }
+  .vtabs .tab.active { background: var(--surface-active); border-color: var(--border); border-radius: 10px; box-shadow: var(--shadow-sm); }
   .tab.suspended { opacity: 0.62; }
   .tab.suspended.active { opacity: 0.85; }
   .tab-favicon {
@@ -273,22 +310,25 @@
     font-size: 10px; font-weight: 700;
   }
   .tab.incognito .tab-favicon { background: var(--surface-active); color: var(--text); }
-  .tab-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
   .tab-indicators { display: inline-flex; align-items: center; gap: 3px; color: var(--text-faint); flex: none; }
   .tab-indicators .icon { width: 12px; height: 12px; }
   .tab-actions { display: inline-flex; align-items: center; gap: 1px; flex: none; opacity: 0; transition: opacity var(--transition); }
   .tab:hover .tab-actions, .tab:focus-within .tab-actions, .tab.active .tab-actions { opacity: 1; }
   .tab-action {
     width: 21px; height: 21px; display: grid; place-items: center;
-    border: 0; border-radius: 6px; background: transparent; color: var(--text-faint);
+    border: 0; border-radius: 50%; background: transparent; color: var(--text-faint);
     transition: background var(--transition), color var(--transition);
   }
   .tab-action:hover { background: var(--surface-hover); color: var(--text); }
   .tab-action.on { color: var(--accent-strong); }
+  .tab-close:hover { background: var(--danger); color: #fff; }
   .tab-action .icon { width: 13px; height: 13px; }
   .tab-new {
     width: 28px; height: 28px; flex: none; display: grid; place-items: center;
-    border-radius: 8px; border: 1px dashed var(--border-strong);
+    align-self: flex-end;
+    margin: 0 0 4px 4px;
+    border-radius: 50%; border: 0;
     background: transparent; color: var(--text-muted);
     transition: background var(--transition), color var(--transition);
   }
@@ -297,45 +337,58 @@
 
   .toolbar {
     position: relative; z-index: 4;
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-    padding: 8px 12px;
+    display: flex; align-items: center; gap: 6px;
+    min-height: var(--toolbar-h);
+    padding: 6px 10px;
     border-bottom: 1px solid var(--border);
-    background: var(--glass);
-    backdrop-filter: blur(20px) saturate(140%);
-    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    background: var(--chrome-toolbar);
   }
   .nav-group, .status-group, .panel-group { display: flex; align-items: center; gap: 2px; }
   .icon-btn {
     width: 32px; height: 32px; display: grid; place-items: center; flex: none;
-    border: 0; border-radius: 9px;
+    border: 0; border-radius: 50%;
     background: transparent; color: var(--text-muted);
     transition: background var(--transition), color var(--transition), transform var(--transition);
   }
   .icon-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
   .icon-btn:active:not(:disabled) { transform: scale(0.94); }
   .icon-btn.active { background: var(--accent-soft); color: var(--accent-strong); }
-  .icon-btn.small { width: 26px; height: 26px; border-radius: 7px; }
+  .icon-btn.small { width: 26px; height: 26px; }
   .icon-btn .icon { width: 17px; height: 17px; }
   .icon-btn.small .icon { width: 14px; height: 14px; }
+  .icon-btn.bookmarked .icon svg path { fill: currentColor; }
 
-  .omnibox-wrap { position: relative; flex: 1 1 280px; min-width: 170px; }
+  .omnibox-wrap { position: relative; flex: 1 1 320px; min-width: 170px; }
   .omnibox {
     display: flex; align-items: center; gap: 8px;
-    height: 34px; padding: 0 5px 0 11px;
-    border-radius: var(--radius-pill);
+    height: 36px; padding: 0 4px 0 12px;
+    border-radius: 9999px;
     border: 1px solid var(--border);
     background: var(--surface);
     transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
   }
   .omnibox:focus-within { border-color: var(--border-accent); background: var(--bg-elevated); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .omnibox-icon { color: var(--text-faint); }
-  .omnibox-icon .icon { width: 15px; height: 15px; }
+  .omnibox-security { display: inline-flex; align-items: center; justify-content: center; color: var(--text-faint); flex: none; }
+  .omnibox-security .icon { width: 15px; height: 15px; }
+  .omnibox-security.secure { color: var(--success); }
   .omnibox input {
     flex: 1; min-width: 0; height: 100%;
     background: transparent; border: 0; outline: none;
-    color: var(--text); font-size: 13px;
+    color: var(--text); font-size: 13.5px;
   }
   .omnibox input::placeholder { color: var(--text-faint); }
+  .omnibox-tools { display: inline-flex; align-items: center; gap: 1px; flex: none; }
+  .omnibox-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    height: 24px; padding: 0 7px;
+    border: 0; border-radius: 9999px;
+    background: transparent; color: var(--text-muted);
+    font-size: 10.5px; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    transition: background var(--transition), color var(--transition);
+  }
+  .omnibox-chip:hover { background: var(--surface-hover); color: var(--text); }
+  .omnibox-chip.zoomed { background: var(--accent-soft); color: var(--accent-strong); }
   .suggestions {
     position: absolute; top: calc(100% + 8px); left: 0; right: 0; z-index: 30;
     max-height: 340px; overflow-y: auto;
@@ -371,8 +424,8 @@
 
   .pill {
     display: inline-flex; align-items: center; gap: 6px;
-    height: 32px; padding: 0 10px; flex: none;
-    border-radius: var(--radius-pill);
+    height: 30px; padding: 0 10px; flex: none;
+    border-radius: 9999px;
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text-muted);
@@ -390,21 +443,176 @@
   .pill-label { font-size: 11.5px; }
   .ram-pill strong { color: var(--text); }
   .ram-pill .ram-label { color: var(--text-faint); font-size: 11.5px; }
-  .palette-btn {
-    display: inline-flex; align-items: center; gap: 7px;
-    height: 32px; padding: 0 8px 0 10px; flex: none;
-    border: 1px solid var(--border); border-radius: var(--radius-pill);
+
+  .profile-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 30px; padding: 0 9px 0 3px; flex: none;
+    border-radius: 9999px; border: 1px solid var(--border);
     background: var(--surface); color: var(--text-muted);
     transition: background var(--transition), color var(--transition), border-color var(--transition);
   }
-  .palette-btn:hover { background: var(--surface-hover); color: var(--text); border-color: var(--border-strong); }
-  .palette-btn .icon { width: 15px; height: 15px; }
-  .palette-btn > span { font-size: 12px; }
+  .profile-chip:hover { background: var(--surface-hover); color: var(--text); border-color: var(--border-strong); }
+  .profile-avatar {
+    width: 24px; height: 24px; border-radius: 50%; flex: none;
+    display: grid; place-items: center;
+    font-size: 11px; font-weight: 700; color: var(--accent-contrast);
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  }
+  .profile-name { font-size: 11.5px; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .menu-btn { position: relative; }
+  .menu-dots { font-size: 19px; line-height: 1; font-weight: 600; transform: translateY(-1px); }
+  .chrome-menu {
+    position: absolute; top: calc(100% + 6px); right: 10px; z-index: 60;
+    width: 274px; max-height: 76vh; overflow-y: auto;
+    padding: 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    box-shadow: var(--shadow-lg);
+  }
+  .chrome-menu[hidden] { display: none !important; }
+  .menu-item {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; min-height: 32px; padding: 6px 10px;
+    border: 0; border-radius: 8px;
+    background: transparent; color: var(--text);
+    text-align: left; font-size: 12.5px;
+    transition: background var(--transition);
+  }
+  .menu-item:hover { background: var(--surface-hover); }
+  .menu-item.active { background: var(--accent-soft); }
+  .menu-item .icon { width: 16px; height: 16px; color: var(--text-muted); }
+  .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .menu-meta { margin-left: auto; color: var(--text-faint); font-size: 11px; white-space: nowrap; }
+  .menu-sep { height: 1px; margin: 5px 6px; background: var(--border); }
+  .menu-zoom-row {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 8px 6px;
+    font-size: 12px; color: var(--text-muted);
+  }
+  .menu-zoom-row > span:first-child { flex: 1; }
+  .menu-zoom-btn {
+    width: 26px; height: 26px; display: grid; place-items: center;
+    border-radius: 50%; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text);
+    transition: background var(--transition), border-color var(--transition);
+  }
+  .menu-zoom-btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+  .menu-zoom-level { min-width: 42px; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .bookmarks-bar {
+    display: flex; align-items: center; gap: 4px;
+    min-height: var(--bookmarks-h);
+    padding: 3px 10px;
+    border-bottom: 1px solid var(--border);
+    background: var(--chrome-toolbar);
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .bookmarks-bar::-webkit-scrollbar { display: none; }
+  .bookmark-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 26px; padding: 0 9px 0 6px; flex: none;
+    border: 1px solid transparent; border-radius: 9999px;
+    background: transparent; color: var(--text-muted);
+    font-size: 11.5px; white-space: nowrap;
+    transition: background var(--transition), color var(--transition), border-color var(--transition);
+  }
+  .bookmark-pill:hover { background: var(--surface-hover); color: var(--text); border-color: var(--border); }
+  .bookmark-favicon {
+    width: 17px; height: 17px; border-radius: 50%; flex: none;
+    display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent-strong);
+    font-size: 9.5px; font-weight: 700;
+  }
+  .bookmark-title { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+  .bookmarks-empty { color: var(--text-faint); font-size: 11.5px; padding: 0 4px; white-space: nowrap; }
+
   .viewport {
     position: relative; flex: 1; min-height: 0; overflow: auto;
     display: flex; align-items: center; justify-content: center;
     padding: 28px;
+    background: var(--content-bg);
   }
+
+  .ntp {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 26px; width: min(720px, 100%);
+    padding: 20px 0 30px;
+  }
+  .ntp-wordmark { display: flex; align-items: center; justify-content: center; gap: 12px; }
+  .ntp-logo-mark {
+    width: 44px; height: 44px; border-radius: 14px;
+    display: grid; place-items: center;
+    font-size: 21px; font-weight: 800; color: var(--accent-contrast);
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 10px 28px var(--accent-soft);
+  }
+  .ntp-logo-text { font-size: 34px; font-weight: 650; letter-spacing: -0.03em; color: var(--text); }
+  .ntp-search {
+    display: flex; align-items: center; gap: 12px;
+    width: min(560px, 100%); height: 48px; padding: 0 18px;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+    transition: border-color var(--transition), box-shadow var(--transition);
+  }
+  .ntp-search:focus-within { border-color: var(--border-accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .ntp-search > .icon { width: 18px; height: 18px; color: var(--text-faint); }
+  .ntp-search input {
+    flex: 1; min-width: 0; height: 100%;
+    border: 0; outline: none; background: transparent;
+    color: var(--text); font-size: 15px;
+  }
+  .ntp-search input::placeholder { color: var(--text-faint); }
+  .ntp-shortcuts {
+    display: grid; grid-template-columns: repeat(4, minmax(72px, 92px));
+    gap: 14px 18px; justify-content: center; width: 100%;
+  }
+  .ntp-shortcut {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 10px 4px; border: 0; border-radius: 14px;
+    background: transparent; color: var(--text-muted);
+    transition: background var(--transition), color var(--transition);
+  }
+  .ntp-shortcut:hover { background: var(--surface-hover); color: var(--text); }
+  .ntp-tile-icon {
+    width: 48px; height: 48px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--accent-strong); font-size: 17px; font-weight: 700;
+  }
+  .ntp-shortcut:hover .ntp-tile-icon { border-color: var(--border-strong); background: var(--surface-active); }
+  .ntp-shortcut-label { max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; }
+
+  .find-bar {
+    position: absolute; z-index: 19;
+    top: calc(var(--top-chrome-h, 80px) + 10px);
+    right: 14px;
+    display: flex; align-items: center; gap: 4px;
+    padding: 5px 6px;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elevated);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    box-shadow: var(--shadow-lg);
+  }
+  .find-bar[hidden] { display: none !important; }
+  .find-bar > .icon { width: 15px; height: 15px; color: var(--text-faint); margin: 0 2px 0 4px; }
+  .find-bar input {
+    width: 190px; height: 30px; padding: 0 8px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface); color: var(--text);
+    outline: none; font-size: 12.5px;
+  }
+  .find-bar input:focus { border-color: var(--border-accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .find-count { min-width: 54px; text-align: center; color: var(--text-faint); font-size: 11px; white-space: nowrap; }
+
   .page-card {
     width: min(740px, 100%);
     display: flex; flex-direction: column; align-items: center; gap: 14px;
@@ -419,7 +627,7 @@
   .page-logo {
     width: 58px; height: 58px; border-radius: 18px;
     display: grid; place-items: center;
-    font-size: 25px; font-weight: 800; color: #fff;
+    font-size: 25px; font-weight: 800; color: var(--accent-contrast);
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     box-shadow: 0 10px 30px var(--accent-soft);
   }
@@ -453,7 +661,7 @@
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     min-height: 34px; padding: 0 14px;
-    border: 1px solid var(--border); border-radius: 10px;
+    border: 1px solid var(--border); border-radius: 9999px;
     background: var(--surface); color: var(--text);
     font-size: 12.5px; white-space: nowrap;
     transition: background var(--transition), border-color var(--transition), color var(--transition), transform var(--transition);
@@ -568,6 +776,8 @@
     flex: none; padding: 2px 7px; border-radius: var(--radius-pill);
     border: 1px solid var(--border); color: var(--text-muted); font-size: 10px; white-space: nowrap;
   }
+  .password-form { display: flex; flex-direction: column; gap: 8px; }
+  .password-item { cursor: default; }
   .download-item {
     display: flex; flex-direction: column; gap: 8px;
     padding: 11px; border-radius: 10px;
@@ -581,7 +791,7 @@
     font-size: 10px; text-transform: capitalize; white-space: nowrap;
   }
   .status-pill.completed { color: var(--success); border-color: var(--success-border); background: var(--success-soft); }
-  .status-pill.failed { color: var(--danger); border-color: rgba(248, 113, 113, 0.35); }
+  .status-pill.failed { color: var(--danger); border-color: rgba(242, 139, 130, 0.35); }
   .status-pill.cancelled { color: var(--text-faint); }
   .progress { height: 6px; border-radius: 999px; background: var(--surface-hover); overflow: hidden; }
   .progress-fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
@@ -690,18 +900,23 @@
   .field input[type="color"] { padding: 2px; height: 36px; cursor: pointer; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
-  @media (max-width: 940px) {
+  @media (max-width: 1020px) {
     :root { --sidebar-w: 216px; }
-    .palette-btn > span:not(.icon), .palette-btn kbd, .pill .pill-label { display: none; }
-    .toolbar { gap: 6px; padding: 8px; }
+    .pill .pill-label, .ram-pill .ram-label, .profile-name { display: none; }
+    .toolbar { gap: 4px; padding: 6px 8px; }
     .viewport { padding: 18px; }
   }
-  @media (max-width: 680px) {
+  @media (max-width: 760px) {
     :root { --sidebar-w: 172px; }
-    .titlebar { padding: 5px 8px; }
-    .profile-pill { display: none; }
+    .titlebar { padding: 4px 8px; }
+    .status-group .ram-pill { display: none; }
     .panel-group .panel-btn { width: 30px; }
+    .omnibox-chip { padding: 0 5px; }
+    .ntp-shortcuts { grid-template-columns: repeat(3, minmax(68px, 88px)); }
+    .ntp-logo-text { font-size: 28px; }
     .page-card { padding: 26px 18px; }
+    .find-bar { left: 10px; right: 10px; }
+    .find-bar input { flex: 1; width: auto; min-width: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
@@ -710,7 +925,7 @@
 </head>
 <body>
 <div class="shell" id="shell" data-layout="horizontal" data-theme="dark">
-  <aside class="sidebar" aria-label="Vertical tabs and workspaces">
+  <aside class="sidebar" id="sidebar" aria-label="Vertical tabs and workspaces">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">R</span>
       <span class="brand-name">Rustomium</span>
@@ -731,36 +946,48 @@
     </div>
   </aside>
   <div class="main">
-    <header class="titlebar">
+    <header class="titlebar" id="titlebar">
       <div class="ws-row" id="workspaces-horizontal" role="group" aria-label="Workspaces"></div>
       <div class="titlebar-spacer"></div>
-      <span class="profile-pill" id="profile-pill" title="Active profile">Default</span>
       <span class="incognito-pill" id="incognito-pill" hidden>
         <span class="icon" data-icon="incognito"></span><span>Incognito</span>
       </span>
     </header>
     <div class="tabstrip-horizontal" id="tabs-horizontal" role="tablist" aria-label="Tabs"></div>
-    <div class="toolbar">
+    <div class="toolbar" id="toolbar">
       <div class="nav-group" role="group" aria-label="Navigation">
-        <button class="icon-btn" id="btn-back" type="button" aria-label="Go back" title="Go back">
+        <button class="icon-btn" id="btn-back" type="button" aria-label="Go back" title="Go back (&#8592;)">
           <span class="icon" data-icon="back"></span>
         </button>
-        <button class="icon-btn" id="btn-forward" type="button" aria-label="Go forward" title="Go forward">
+        <button class="icon-btn" id="btn-forward" type="button" aria-label="Go forward" title="Go forward (&#8594;)">
           <span class="icon" data-icon="forward"></span>
         </button>
-        <button class="icon-btn" id="btn-reload" type="button" aria-label="Reload page" title="Reload">
+        <button class="icon-btn" id="btn-reload" type="button" aria-label="Reload page" title="Reload (&#8635;)">
           <span class="icon" data-icon="reload"></span>
+        </button>
+        <button class="icon-btn" id="btn-home" type="button" aria-label="Home" title="Home (&#8962;)">
+          <span class="icon" data-icon="home"></span>
         </button>
       </div>
       <form class="omnibox-wrap" id="omnibox-form" role="search" autocomplete="off">
         <div class="omnibox">
-          <span class="omnibox-icon" aria-hidden="true"><span class="icon" data-icon="search"></span></span>
-          <input id="omnibox-input" type="text" placeholder="Search or enter address"
-                 aria-label="Search or enter address" spellcheck="false" autocomplete="off">
-          <button class="icon-btn small" id="btn-bookmark" type="button"
-                  aria-label="Toggle bookmark" title="Bookmark this page" aria-pressed="false">
-            <span class="icon" data-icon="star"></span>
-          </button>
+          <span class="omnibox-security" id="omnibox-security" title="Search or type URL" aria-hidden="true">
+            <span class="icon" data-icon="lock"></span>
+          </span>
+          <input id="omnibox-input" type="text" placeholder="Search or type URL"
+                 aria-label="Search or type URL" spellcheck="false" autocomplete="off">
+          <span class="omnibox-tools">
+            <button class="icon-btn small" id="btn-bookmark" type="button"
+                    aria-label="Toggle bookmark" title="Bookmark this page" aria-pressed="false">
+              <span class="icon" data-icon="star"></span>
+            </button>
+            <button class="omnibox-chip zoom-badge" id="zoom-badge" type="button"
+                    title="Zoom level" aria-label="Zoom level">100%</button>
+            <button class="icon-btn small" id="btn-reader" type="button"
+                    aria-label="Reader mode" title="Reader Mode" aria-pressed="false">
+              <span class="icon" data-icon="reader"></span>
+            </button>
+          </span>
         </div>
         <div class="suggestions" id="suggestions" role="listbox" aria-label="Address suggestions" hidden></div>
       </form>
@@ -781,33 +1008,103 @@
                 aria-label="AI sidebar" title="AI sidebar" aria-pressed="false">
           <span class="icon" data-icon="sparkles"></span>
         </button>
-        <button class="icon-btn panel-btn" data-panel="bookmarks" type="button"
-                aria-label="Bookmarks" title="Bookmarks" aria-pressed="false">
-          <span class="icon" data-icon="bookmark"></span>
-        </button>
-        <button class="icon-btn panel-btn" data-panel="history" type="button"
-                aria-label="History" title="History" aria-pressed="false">
-          <span class="icon" data-icon="history"></span>
+        <button class="icon-btn panel-btn" data-panel="extensions" type="button"
+                aria-label="Extensions" title="Extensions (Userscripts and CSS)" aria-pressed="false">
+          <span class="icon" data-icon="puzzle"></span>
         </button>
         <button class="icon-btn panel-btn" data-panel="downloads" type="button"
                 aria-label="Downloads" title="Downloads" aria-pressed="false">
           <span class="icon" data-icon="download"></span>
         </button>
-        <button class="icon-btn panel-btn" data-panel="extensions" type="button"
-                aria-label="Extensions" title="Extensions (Userscripts and CSS)" aria-pressed="false">
-          <span class="icon" data-icon="extensions"></span>
-        </button>
-        <button class="icon-btn panel-btn" data-panel="settings" type="button"
-                aria-label="Settings" title="Settings" aria-pressed="false">
-          <span class="icon" data-icon="settings"></span>
+        <button class="icon-btn" id="btn-palette" type="button"
+                aria-label="Open command palette" title="Command palette (Ctrl K)">
+          <span class="icon" data-icon="palette"></span>
         </button>
       </div>
-      <button class="palette-btn" id="btn-palette" type="button"
-              title="Open command palette" aria-label="Open command palette">
-        <span class="icon" data-icon="palette"></span><span>Commands</span><kbd>Ctrl K</kbd>
+      <button class="profile-chip" id="profile-pill" type="button" title="Active profile" aria-label="Profile">
+        <span class="profile-avatar" id="profile-avatar" aria-hidden="true">D</span>
+        <span class="profile-name" id="profile-name">Default</span>
+      </button>
+      <button class="icon-btn menu-btn" id="btn-menu" type="button" aria-label="Chrome menu"
+              aria-haspopup="menu" aria-expanded="false" title="Customize and control Rustomium">
+        <span class="menu-dots" aria-hidden="true">&#8942;</span>
+      </button>
+      <div class="chrome-menu" id="chrome-menu" role="menu" aria-label="Chrome menu" hidden>
+        <button class="menu-item" type="button" role="menuitem" data-action="new_tab">
+          <span class="icon" data-icon="plus"></span><span class="menu-label">New Tab</span><span class="menu-meta">Ctrl T</span>
+        </button>
+        <button class="menu-item" type="button" role="menuitem" data-action="new_incognito">
+          <span class="icon" data-icon="incognito"></span><span class="menu-label">New Incognito window</span>
+        </button>
+        <div class="menu-sep" role="separator"></div>
+        <button class="menu-item" type="button" role="menuitem" data-panel="history">
+          <span class="icon" data-icon="history"></span><span class="menu-label">History</span>
+        </button>
+        <button class="menu-item" type="button" role="menuitem" data-panel="bookmarks">
+          <span class="icon" data-icon="bookmark"></span><span class="menu-label">Bookmarks</span>
+        </button>
+        <button class="menu-item" type="button" role="menuitem" data-panel="downloads">
+          <span class="icon" data-icon="download"></span><span class="menu-label">Downloads</span>
+        </button>
+        <button class="menu-item" type="button" role="menuitem" data-panel="passwords">
+          <span class="icon" data-icon="key"></span><span class="menu-label">Passwords</span>
+        </button>
+        <div class="menu-sep" role="separator"></div>
+        <div class="menu-zoom-row">
+          <span>Zoom</span>
+          <button class="menu-zoom-btn" type="button" data-action="zoom_out" title="Zoom out" aria-label="Zoom out">
+            <span class="icon" data-icon="minus"></span>
+          </button>
+          <span class="menu-zoom-level" id="menu-zoom-level">100%</span>
+          <button class="menu-zoom-btn" type="button" data-action="zoom_in" title="Zoom in" aria-label="Zoom in">
+            <span class="icon" data-icon="plus"></span>
+          </button>
+        </div>
+        <button class="menu-item" type="button" role="menuitem" data-action="zoom_reset">
+          <span class="icon" data-icon="zoom_reset"></span><span class="menu-label">Reset zoom</span><span class="menu-meta" id="menu-zoom-reset-meta">100%</span>
+        </button>
+        <div class="menu-sep" role="separator"></div>
+        <button class="menu-item" type="button" role="menuitem" data-action="open_find">
+          <span class="icon" data-icon="search"></span><span class="menu-label">Find in Page</span><span class="menu-meta">Ctrl F</span>
+        </button>
+        <button class="menu-item" type="button" role="menuitem" data-action="print_page">
+          <span class="icon" data-icon="print"></span><span class="menu-label">Print</span><span class="menu-meta">Ctrl P</span>
+        </button>
+        <button class="menu-item" type="button" role="menuitem" data-action="save_page">
+          <span class="icon" data-icon="download"></span><span class="menu-label">Save Page</span><span class="menu-meta">Ctrl S</span>
+        </button>
+        <button class="menu-item" type="button" role="menuitem" data-action="toggle_dev_tools" title="Toggle DevTools">
+          <span class="icon" data-icon="code"></span><span class="menu-label">Developer Tools</span><span class="menu-meta">F12</span>
+        </button>
+        <div class="menu-sep" role="separator"></div>
+        <button class="menu-item" type="button" role="menuitem" data-action="toggle_bookmarks_bar" id="menu-bookmarks-bar">
+          <span class="icon" data-icon="bookmark"></span><span class="menu-label">Show bookmarks bar</span><span class="menu-meta" id="menu-bookmarks-bar-state">&#10003;</span>
+        </button>
+        <button class="menu-item" type="button" role="menuitem" data-action="toggle_tab_layout">
+          <span class="icon" data-icon="layout"></span><span class="menu-label">Vertical Tabs</span><span class="menu-meta" id="menu-layout-state">Off</span>
+        </button>
+        <div class="menu-sep" role="separator"></div>
+        <button class="menu-item" type="button" role="menuitem" data-panel="settings">
+          <span class="icon" data-icon="settings"></span><span class="menu-label">Settings</span>
+        </button>
+      </div>
+    </div>
+    <div class="bookmarks-bar" id="bookmarks-bar" role="toolbar" aria-label="Bookmarks bar"></div>
+    <main class="viewport" id="viewport" aria-label="Page viewport"></main>
+    <div class="find-bar" id="find-bar" role="search" aria-label="Find in page" hidden>
+      <span class="icon" data-icon="search" aria-hidden="true"></span>
+      <input id="find-input" type="text" placeholder="Find in page" aria-label="Find in page" autocomplete="off" spellcheck="false">
+      <span class="find-count" id="find-count" aria-live="polite"></span>
+      <button class="icon-btn small" id="find-prev" type="button" aria-label="Previous match" title="Previous match (Shift+Enter)">
+        <span class="icon" data-icon="up"></span>
+      </button>
+      <button class="icon-btn small" id="find-next" type="button" aria-label="Next match" title="Next match (Enter)">
+        <span class="icon" data-icon="down"></span>
+      </button>
+      <button class="icon-btn small" id="find-close" type="button" aria-label="Close find bar" title="Close (Esc)">
+        <span class="icon" data-icon="close"></span>
       </button>
     </div>
-    <main class="viewport" id="viewport" aria-label="Page viewport"></main>
   </div>
 
   <div class="panel-backdrop" id="panel-backdrop" aria-hidden="true"></div>
@@ -836,7 +1133,7 @@
     </div>
     <div class="palette-list" id="palette-list" role="listbox" aria-label="Palette results"></div>
     <footer class="palette-foot">
-      <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+      <span><kbd>&#8593;</kbd><kbd>&#8595;</kbd> navigate</span>
       <span><kbd>Enter</kbd> run</span>
       <span><kbd>Esc</kbd> close</span>
     </footer>
@@ -875,6 +1172,8 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     back: '<path d="M15 18l-6-6 6-6"/>',
     forward: '<path d="M9 18l6-6-6-6"/>',
     reload: '<path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"/>',
+    home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+    lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
     star: '<path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9L12 3z"/>',
     shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>',
@@ -883,6 +1182,7 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     bookmark: '<path d="M6 3h12v18l-6-4-6 4V3z"/>',
     history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
     download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+    puzzle: '<path d="M10 4h4v2a2 2 0 1 0 4 0V4h2v4h2a2 2 0 1 1 0 4h-2v4h-4v2a2 2 0 1 1-4 0v-2H6v-4H4a2 2 0 1 1 0-4h2V4h4z"/>',
     extensions: '<path d="M14 4h4a2 2 0 0 1 2 2v4M20 14v4a2 2 0 0 1-2 2h-4M10 20H6a2 2 0 0 1-2-2v-4M4 10V6a2 2 0 0 1 2-2h4"/><path d="M14 10h-4v4h4z"/>',
     settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     palette: '<path d="M4 6h16M4 12h16M4 18h10"/>',
@@ -890,6 +1190,7 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     workspace: '<path d="M3 7h7l2 2h9v10H3V7z"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
     close: '<path d="M18 6L6 18M6 6l12 12"/>',
     pin: '<path d="M9 4h6l-1 6 2 3H8l2-3-1-6z"/><path d="M12 13v7"/>',
     mute: '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>',
@@ -900,7 +1201,15 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     translate: '<path d="M4 5h8M8 3v2c0 4-2 7-5 9M5 9c1 2 3 4 6 5"/><path d="M13 20l4-9 4 9M14.5 17h5"/>',
     check: '<path d="M20 6L9 17l-5-5"/>',
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
-    folder: '<path d="M3 7h7l2 2h9v10H3V7z"/>'
+    folder: '<path d="M3 7h7l2 2h9v10H3V7z"/>',
+    reader: '<path d="M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4V5z"/><path d="M20 5h-7a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h7V5z"/>',
+    key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L20 3M17 6l3 3M14 9l2 2"/>',
+    print: '<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 17h12v4H6z"/>',
+    code: '<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>',
+    up: '<path d="M18 15l-6-6-6 6"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    zoom_reset: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    more: '<circle cx="12" cy="5" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/>'
   };
 
   var PANEL_META = {
@@ -909,11 +1218,16 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     history: { title: 'History', subtitle: 'Recently visited pages' },
     downloads: { title: 'Downloads', subtitle: 'Active and completed downloads' },
     extensions: { title: 'Extensions', subtitle: 'Userscripts and custom CSS' },
+    passwords: { title: 'Passwords', subtitle: 'Saved site credentials' },
     settings: { title: 'Settings', subtitle: 'Profile, layout, and privacy controls' }
   };
 
   var ui = {
     shell: document.getElementById('shell'),
+    sidebar: document.getElementById('sidebar'),
+    titlebar: document.getElementById('titlebar'),
+    toolbar: document.getElementById('toolbar'),
+    bookmarksBar: document.getElementById('bookmarks-bar'),
     wsHorizontal: document.getElementById('workspaces-horizontal'),
     wsVertical: document.getElementById('workspaces-vertical'),
     tabsHorizontal: document.getElementById('tabs-horizontal'),
@@ -921,15 +1235,21 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     verticalNewTab: document.getElementById('vertical-new-tab'),
     verticalPalette: document.getElementById('vertical-palette'),
     profilePill: document.getElementById('profile-pill'),
+    profileAvatar: document.getElementById('profile-avatar'),
+    profileName: document.getElementById('profile-name'),
     sidebarProfile: document.getElementById('sidebar-profile'),
     incognitoPill: document.getElementById('incognito-pill'),
     sidebarIncognito: document.getElementById('sidebar-incognito'),
     btnBack: document.getElementById('btn-back'),
     btnForward: document.getElementById('btn-forward'),
     btnReload: document.getElementById('btn-reload'),
+    btnHome: document.getElementById('btn-home'),
     omniboxForm: document.getElementById('omnibox-form'),
+    omniboxSecurity: document.getElementById('omnibox-security'),
     omniboxInput: document.getElementById('omnibox-input'),
     btnBookmark: document.getElementById('btn-bookmark'),
+    zoomBadge: document.getElementById('zoom-badge'),
+    btnReader: document.getElementById('btn-reader'),
     suggestions: document.getElementById('suggestions'),
     shieldBadge: document.getElementById('shield-badge'),
     shieldLabel: document.getElementById('shield-label'),
@@ -938,7 +1258,20 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     ramLabel: document.getElementById('ram-label'),
     ramValue: document.getElementById('ram-value'),
     btnPalette: document.getElementById('btn-palette'),
+    btnMenu: document.getElementById('btn-menu'),
+    chromeMenu: document.getElementById('chrome-menu'),
+    menuZoomLevel: document.getElementById('menu-zoom-level'),
+    menuZoomResetMeta: document.getElementById('menu-zoom-reset-meta'),
+    menuBookmarksBar: document.getElementById('menu-bookmarks-bar'),
+    menuBookmarksBarState: document.getElementById('menu-bookmarks-bar-state'),
+    menuLayoutState: document.getElementById('menu-layout-state'),
     viewport: document.getElementById('viewport'),
+    findBar: document.getElementById('find-bar'),
+    findInput: document.getElementById('find-input'),
+    findCount: document.getElementById('find-count'),
+    findPrev: document.getElementById('find-prev'),
+    findNext: document.getElementById('find-next'),
+    findClose: document.getElementById('find-close'),
     panelBackdrop: document.getElementById('panel-backdrop'),
     sidePanel: document.getElementById('side-panel'),
     panelTitle: document.getElementById('panel-title'),
@@ -968,10 +1301,14 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
   var omniFocused = false;
   var suggestionsVisible = false;
   var workspaceModalOpen = false;
+  var chromeMenuOpen = false;
+  var findOpen = false;
+  var findDismissed = false;
+  var findTimer = 0;
+  var searchTimer = 0;
   var aiDraft = '';
   var aiLang = 'Arabic';
   var aiLog = [];
-  var searchTimer = 0;
 
   function iconSvg(name) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
@@ -1038,6 +1375,17 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     return node;
   }
 
+  function closestWithAttr(node, attr) {
+    var current = node;
+    while (current && current !== document) {
+      if (typeof current.getAttribute === 'function' && current.getAttribute(attr) !== null) {
+        return current;
+      }
+      current = current.parentNode;
+    }
+    return null;
+  }
+
   function post(command) {
     if (window.ipc && typeof window.ipc.postMessage === 'function') {
       window.ipc.postMessage(JSON.stringify(command));
@@ -1067,6 +1415,12 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
 
   function tabTitle(tab) {
     return tab.title || hostOf(tab.url) || 'New Tab';
+  }
+
+  function isNewTabUrl(url) {
+    var value = String(url || '').trim();
+    if (!value) return true;
+    return value === 'rustomium://newtab' || value === 'chrome://newtab' || value === 'about:blank';
   }
 
   function sourceLabel(source) {
@@ -1121,6 +1475,7 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     renderViewport();
     renderPanel();
     if (paletteOpen) renderPaletteList();
+    syncLayoutMetrics();
   }
 
   function renderWorkspaces() {
@@ -1154,9 +1509,9 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     });
   }
 
-  function tabAction(name, label, handler, on) {
+  function tabAction(name, label, handler, on, extraClass) {
     return h('button', {
-      class: 'tab-action' + (on ? ' on' : ''),
+      class: 'tab-action' + (on ? ' on' : '') + (extraClass ? ' ' + extraClass : ''),
       type: 'button',
       title: label,
       'aria-label': label,
@@ -1217,7 +1572,7 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
       }, tab.suspended));
       actions.append(tabAction('close', 'Close tab', function () {
         post({ type: 'close_tab', tab_id: tab.id });
-      }, false));
+      }, false, 'tab-close'));
       tabEl.append(actions);
       container.append(tabEl);
     });
@@ -1238,27 +1593,80 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     renderTabstrip(ui.tabsVertical, tabs, true);
   }
 
+  function renderBookmarksBar() {
+    var s = state || {};
+    var show = s.show_bookmarks_bar !== false;
+    ui.bookmarksBar.hidden = !show;
+    if (!show) {
+      ui.bookmarksBar.replaceChildren();
+      return;
+    }
+    ui.bookmarksBar.replaceChildren();
+    var bookmarks = s.bookmarks || [];
+    if (!bookmarks.length) {
+      ui.bookmarksBar.append(h('span', { class: 'bookmarks-empty', text: 'Bookmarks bar \u2014 bookmark pages to see them here' }));
+      return;
+    }
+    bookmarks.forEach(function (bookmark) {
+      var title = bookmark.title || hostOf(bookmark.url) || bookmark.url || 'Bookmark';
+      ui.bookmarksBar.append(h('button', {
+        class: 'bookmark-pill',
+        type: 'button',
+        title: title + (bookmark.url ? '\n' + bookmark.url : ''),
+        onclick: function () {
+          post({ type: 'navigate', input: bookmark.url || '' });
+        }
+      },
+        h('span', { class: 'bookmark-favicon', text: firstGlyph(title, '\u2022'), 'aria-hidden': 'true' }),
+        h('span', { class: 'bookmark-title', text: title })
+      ));
+    });
+  }
+
   function renderChrome() {
     var s = state;
-    ui.profilePill.textContent = s.profile_name || 'Default';
-    ui.profilePill.title = 'Active profile: ' + (s.profile_name || 'Default');
-    ui.sidebarProfile.textContent = s.profile_name || 'Default';
+    var profileName = s.profile_name || 'Default';
+    ui.profileName.textContent = profileName;
+    ui.profileAvatar.textContent = firstGlyph(profileName, 'D');
+    ui.profilePill.title = 'Active profile: ' + profileName;
+    ui.profilePill.setAttribute('aria-label', 'Profile: ' + profileName);
+    ui.sidebarProfile.textContent = profileName;
     ui.incognitoPill.hidden = !s.incognito;
     ui.sidebarIncognito.hidden = !s.incognito;
 
     ui.btnBack.disabled = !s.can_go_back;
     ui.btnForward.disabled = !s.can_go_forward;
 
-    if (!omniFocused) ui.omniboxInput.value = s.active_url || '';
+    var hasPage = Boolean(s.active_url) && !isNewTabUrl(s.active_url);
+    var displayUrl = hasPage ? (s.active_url || '') : '';
+    if (!omniFocused) ui.omniboxInput.value = displayUrl;
+    var secure = /^https:/i.test(s.active_url || '');
+    ui.omniboxSecurity.classList.toggle('secure', secure);
+    ui.omniboxSecurity.title = secure ? 'Connection is secure' : 'Search or type URL';
 
     var bookmarks = s.bookmarks || [];
-    var isBookmarked = Boolean(s.active_url) && bookmarks.some(function (item) {
+    var isBookmarked = hasPage && bookmarks.some(function (item) {
       return item.url === s.active_url;
     });
     ui.btnBookmark.classList.toggle('active', isBookmarked);
-    ui.btnBookmark.disabled = !s.active_url;
+    ui.btnBookmark.classList.toggle('bookmarked', isBookmarked);
+    ui.btnBookmark.disabled = !hasPage;
     ui.btnBookmark.title = isBookmarked ? 'Remove bookmark' : 'Bookmark this page';
     ui.btnBookmark.setAttribute('aria-pressed', isBookmarked ? 'true' : 'false');
+
+    var zoom = (typeof s.zoom_level === 'number' && isFinite(s.zoom_level)) ? s.zoom_level : 1;
+    var zoomPct = Math.round(zoom * 100);
+    ui.zoomBadge.textContent = zoomPct + '%';
+    ui.zoomBadge.classList.toggle('zoomed', zoomPct !== 100);
+    ui.zoomBadge.title = 'Zoom level: ' + zoomPct + '%';
+    ui.zoomBadge.setAttribute('aria-label', 'Zoom level ' + zoomPct + '%');
+    ui.menuZoomLevel.textContent = zoomPct + '%';
+    ui.menuZoomResetMeta.textContent = zoomPct + '%';
+
+    ui.btnReader.classList.toggle('active', Boolean(s.reader_mode));
+    ui.btnReader.setAttribute('aria-pressed', s.reader_mode ? 'true' : 'false');
+    ui.btnReader.title = s.reader_mode ? 'Exit Reader Mode' : 'Reader Mode';
+    ui.btnReader.disabled = !hasPage;
 
     var shield = s.shield || { enabled: false, total_blocked: 0, site_blocked: 0, upgraded_https: 0, stripped_params: 0 };
     ui.shieldBadge.classList.toggle('is-off', !shield.enabled);
@@ -1277,7 +1685,7 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
       ', suspended tabs: ' + (ram.suspended_tabs || 0) +
       ', estimated saved: ' + (ram.estimated_saved_mb || 0) + ' MB';
 
-    var panelButtons = document.querySelectorAll('.panel-btn');
+    var panelButtons = document.querySelectorAll('[data-panel]');
     for (var i = 0; i < panelButtons.length; i += 1) {
       var button = panelButtons[i];
       var panel = button.getAttribute('data-panel');
@@ -1286,6 +1694,29 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
     }
 
+    var showBookmarks = s.show_bookmarks_bar !== false;
+    ui.menuBookmarksBar.classList.toggle('active', showBookmarks);
+    ui.menuBookmarksBarState.textContent = showBookmarks ? '\u2713' : '';
+    ui.menuLayoutState.textContent = s.tab_layout === 'vertical' ? 'On' : 'Off';
+
+    if (s.find_query) {
+      if (!findOpen && !findDismissed) {
+        findOpen = true;
+        ui.findBar.hidden = false;
+      }
+      if (findOpen) {
+        if (document.activeElement !== ui.findInput) ui.findInput.value = s.find_query;
+        ui.findCount.textContent = 'Searching';
+      }
+    } else {
+      findDismissed = false;
+      if (!findOpen) {
+        ui.findBar.hidden = true;
+        ui.findCount.textContent = '';
+      }
+    }
+
+    renderBookmarksBar();
     renderSuggestions();
   }
 
@@ -1328,6 +1759,106 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     renderSuggestions();
   }
 
+  function buildNtpTiles(s) {
+    var tiles = [];
+    var seen = {};
+    function addSite(url, title, iconName) {
+      var cleanUrl = String(url || '').trim();
+      if (!cleanUrl || seen[cleanUrl]) return;
+      seen[cleanUrl] = true;
+      var label = title || hostOf(cleanUrl) || cleanUrl;
+      tiles.push({
+        label: label,
+        title: label + '\n' + cleanUrl,
+        glyph: firstGlyph(label, '\u2022'),
+        iconName: iconName || 'globe',
+        onclick: function () {
+          post({ type: 'navigate', input: cleanUrl });
+        }
+      });
+    }
+    (s.bookmarks || []).forEach(function (bookmark) {
+      if (tiles.length < 8) addSite(bookmark.url, bookmark.title, 'bookmark');
+    });
+    (s.history || []).forEach(function (entry) {
+      if (tiles.length < 8) addSite(entry.url, entry.title, 'history');
+    });
+    var features = [
+      { label: 'AI Assistant', iconName: 'sparkles', action: function () { post({ type: 'open_panel', panel: 'ai' }); } },
+      { label: 'Shield', iconName: 'shield', action: function () { post({ type: 'toggle_shield' }); } },
+      { label: 'Bookmarks', iconName: 'bookmark', action: function () { post({ type: 'open_panel', panel: 'bookmarks' }); } },
+      { label: 'History', iconName: 'history', action: function () { post({ type: 'open_panel', panel: 'history' }); } },
+      { label: 'Passwords', iconName: 'key', action: function () { post({ type: 'open_panel', panel: 'passwords' }); } },
+      { label: 'Downloads', iconName: 'download', action: function () { post({ type: 'open_panel', panel: 'downloads' }); } },
+      { label: 'Extensions', iconName: 'puzzle', action: function () { post({ type: 'open_panel', panel: 'extensions' }); } },
+      { label: 'Settings', iconName: 'settings', action: function () { post({ type: 'open_panel', panel: 'settings' }); } }
+    ];
+    features.forEach(function (feature) {
+      if (tiles.length >= 8) return;
+      tiles.push({
+        label: feature.label,
+        title: feature.label,
+        iconName: feature.iconName,
+        onclick: feature.action
+      });
+    });
+    return tiles;
+  }
+
+  function renderNewTabPage() {
+    var s = state || {};
+    var ntpInput = h('input', {
+      id: 'ntp-search-input',
+      type: 'text',
+      placeholder: 'Search or type URL',
+      'aria-label': 'Search or type URL',
+      autocomplete: 'off',
+      spellcheck: 'false'
+    });
+    var ntpForm = h('form', {
+      class: 'ntp-search',
+      id: 'ntp-search',
+      role: 'search',
+      autocomplete: 'off',
+      onsubmit: function (event) {
+        event.preventDefault();
+        var value = ntpInput.value.trim();
+        if (value) post({ type: 'navigate', input: value });
+      }
+    },
+      icon('search', 18),
+      ntpInput
+    );
+    var shortcuts = h('div', { class: 'ntp-shortcuts', id: 'ntp-shortcuts', role: 'list', 'aria-label': 'Quick access shortcuts' });
+    buildNtpTiles(s).forEach(function (tile) {
+      var tileIcon;
+      if (tile.glyph) {
+        tileIcon = h('span', { class: 'ntp-tile-icon', text: tile.glyph, 'aria-hidden': 'true' });
+      } else {
+        tileIcon = h('span', { class: 'ntp-tile-icon' }, icon(tile.iconName || 'globe', 19));
+      }
+      shortcuts.append(h('button', {
+        class: 'ntp-shortcut',
+        type: 'button',
+        role: 'listitem',
+        title: tile.title || tile.label,
+        onclick: tile.onclick
+      },
+        tileIcon,
+        h('span', { class: 'ntp-shortcut-label', text: tile.label })
+      ));
+    });
+    var page = h('section', { class: 'ntp', id: 'new-tab-page', 'aria-label': 'New tab page' },
+      h('div', { class: 'ntp-wordmark' },
+        h('span', { class: 'ntp-logo-mark', text: 'R', 'aria-hidden': 'true' }),
+        h('span', { class: 'ntp-logo-text', text: 'Rustomium' })
+      ),
+      ntpForm,
+      shortcuts
+    );
+    ui.viewport.replaceChildren(page);
+  }
+
   function renderViewport() {
     var s = state;
     var tabs = s.tabs || [];
@@ -1338,8 +1869,12 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
         break;
       }
     }
+    var url = s.active_url || (active && active.url) || '';
+    if (isNewTabUrl(url)) {
+      renderNewTabPage();
+      return;
+    }
     var title = s.active_title || (active && active.title) || 'New Tab';
-    var url = s.active_url || (active && active.url) || 'rustomium://newtab';
     var workspace = null;
     (s.workspaces || []).forEach(function (ws) {
       if (ws.id === s.active_workspace_id) workspace = ws;
@@ -1350,11 +1885,13 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
       workspace ? h('span', { class: 'chip accent' }, icon('workspace', 13), h('span', { text: workspace.name })) : null,
       h('span', { class: 'chip' + (shield.enabled ? ' good' : '') }, icon('shield', 13), h('span', { text: (shield.total_blocked || 0) + ' blocked' })),
       h('span', { class: 'chip' }, icon('ram', 13), h('span', { text: (ram.suspended_tabs || 0) + ' suspended \u00b7 ' + (ram.estimated_saved_mb || 0) + ' MB saved' })),
-      s.incognito ? h('span', { class: 'chip' }, icon('incognito', 13), h('span', { text: 'Incognito' })) : null
+      s.incognito ? h('span', { class: 'chip' }, icon('incognito', 13), h('span', { text: 'Incognito' })) : null,
+      s.reader_mode ? h('span', { class: 'chip accent' }, icon('reader', 13), h('span', { text: 'Reader Mode' })) : null
     );
+    var zoom = (typeof s.zoom_level === 'number' && isFinite(s.zoom_level)) ? s.zoom_level : 1;
     var card = h('div', { class: 'page-card' },
       h('div', { class: 'page-logo', text: 'R', 'aria-hidden': 'true' }),
-      h('span', { class: 'page-eyebrow', text: (s.tab_layout === 'vertical' ? 'Vertical tabs' : 'Horizontal tabs') + ' \u00b7 ' + (s.profile_name || 'Default') }),
+      h('span', { class: 'page-eyebrow', text: (s.tab_layout === 'vertical' ? 'Vertical tabs' : 'Horizontal tabs') + ' \u00b7 ' + (s.profile_name || 'Default') + ' \u00b7 ' + Math.round(zoom * 100) + '%' }),
       h('h1', { class: 'page-title', text: title }),
       h('div', { class: 'page-url', text: url }),
       chips,
@@ -1368,6 +1905,7 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     );
     ui.viewport.replaceChildren(card);
   }
+
   function emptyState(iconName, title, description) {
     return h('div', { class: 'empty-state' },
       h('span', { class: 'empty-icon' }, icon(iconName, 19)),
@@ -1400,7 +1938,8 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     if (panel === 'bookmarks') return buildBookmarksPanel(s);
     if (panel === 'history') return buildHistoryPanel(s);
     if (panel === 'downloads') return buildDownloadsPanel(s);
-    if (panel === 'extensions') return buildExtensionsPanel();
+    if (panel === 'extensions') return buildExtensionsPanel(s);
+    if (panel === 'passwords') return buildPasswordsPanel(s);
     if (panel === 'settings') return buildSettingsPanel(s);
     return [];
   }
@@ -1647,7 +2186,7 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
 
   function buildExtensionsPanel() {
     return [
-      emptyState('extensions', 'Userscripts engine', 'Userscripts and custom CSS that match the active page are injected by the Rustomium extensions engine.'),
+      emptyState('puzzle', 'Userscripts engine', 'Userscripts and custom CSS that match the active page are injected by the Rustomium extensions engine.'),
       h('div', { class: 'panel-card' },
         h('div', { class: 'panel-card-title' }, icon('extensions', 15), h('span', { text: 'Supported metadata' })),
         h('p', { class: 'panel-hint', text: 'Headers include @name, @version, @match, @exclude, and @run-at. Match patterns such as *://*.example.com/* select where scripts run.' })
@@ -1659,12 +2198,97 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     ];
   }
 
+  function buildPasswordsPanel(s) {
+    var nodes = [];
+    var passwords = s.passwords || [];
+    var originInput = h('input', {
+      class: 'input',
+      id: 'password-origin',
+      type: 'text',
+      placeholder: 'Site origin',
+      'aria-label': 'Site origin',
+      autocomplete: 'off'
+    });
+    var usernameInput = h('input', {
+      class: 'input',
+      id: 'password-username',
+      type: 'text',
+      placeholder: 'Username',
+      'aria-label': 'Username',
+      autocomplete: 'off'
+    });
+    var passwordInput = h('input', {
+      class: 'input',
+      id: 'password-input',
+      type: 'password',
+      placeholder: 'Password',
+      'aria-label': 'Password',
+      autocomplete: 'new-password'
+    });
+    var form = h('form', {
+      class: 'password-form',
+      id: 'password-form',
+      onsubmit: function (event) {
+        event.preventDefault();
+        var origin = originInput.value.trim();
+        var username = usernameInput.value.trim();
+        var password = passwordInput.value;
+        if (!origin || !username || !password) return;
+        post({
+          type: 'save_password',
+          origin: origin,
+          username: username,
+          password: password
+        });
+        passwordInput.value = '';
+      }
+    },
+      originInput,
+      usernameInput,
+      passwordInput,
+      h('button', { class: 'btn primary', id: 'password-save', type: 'submit' }, icon('key', 14), h('span', { text: 'Save password' }))
+    );
+    nodes.push(h('div', { class: 'panel-card' },
+      h('div', { class: 'panel-card-title' }, icon('key', 15), h('span', { text: 'Save password' })),
+      h('p', { class: 'panel-hint', text: 'Credentials are stored by the Rust backend. Only origin, username, and update time are shown here.' }),
+      form
+    ));
+
+    if (!passwords.length) {
+      nodes.push(emptyState('key', 'No saved passwords', 'Saved credentials appear here with their origin and username only.'));
+      return nodes;
+    }
+    var list = h('div', { class: 'item-list', id: 'passwords-list' });
+    passwords.forEach(function (entry) {
+      list.append(h('div', { class: 'list-item password-item' },
+        h('span', { class: 'list-icon' }, icon('key', 15)),
+        h('span', { class: 'list-text' },
+          h('span', { class: 'list-title', text: entry.origin || 'Unknown site' }),
+          h('span', { class: 'list-sub', text: (entry.username || 'unknown user') + (entry.updated_at ? ' \u00b7 ' + formatTime(entry.updated_at) : '') })
+        ),
+        h('button', {
+          class: 'icon-btn small password-delete',
+          type: 'button',
+          title: 'Delete saved password',
+          'aria-label': 'Delete saved password for ' + (entry.origin || 'site'),
+          onclick: function () {
+            post({ type: 'delete_password', id: entry.id });
+          }
+        }, icon('close', 13))
+      ));
+    });
+    nodes.push(list);
+    return nodes;
+  }
+
   function buildSettingsPanel(s) {
     var shield = s.shield || {};
     var ram = s.ram || {};
     var layout = s.tab_layout === 'vertical' ? 'Vertical' : 'Horizontal';
     var theme = s.theme ? String(s.theme) : 'system';
     theme = theme.charAt(0).toUpperCase() + theme.slice(1);
+    var zoom = (typeof s.zoom_level === 'number' && isFinite(s.zoom_level)) ? s.zoom_level : 1;
+    var zoomPct = Math.round(zoom * 100);
     return [
       h('div', { class: 'info-card' },
         h('div', { class: 'info-card-text' },
@@ -1711,16 +2335,97 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
         )
       ),
       h('div', { class: 'panel-card' },
+        h('div', { class: 'panel-card-title' }, icon('search', 15), h('span', { text: 'Zoom & reading' })),
+        h('div', { class: 'ai-row' },
+          h('button', { type: 'button', class: 'btn', onclick: function () { post({ type: 'zoom_out' }); } }, h('span', { text: 'Zoom out' })),
+          h('button', { type: 'button', class: 'btn', onclick: function () { post({ type: 'zoom_reset' }); } }, h('span', { text: 'Reset' })),
+          h('button', { type: 'button', class: 'btn', onclick: function () { post({ type: 'zoom_in' }); } }, h('span', { text: 'Zoom in' }))
+        ),
+        h('input', {
+          class: 'input',
+          id: 'zoom-range',
+          type: 'range',
+          min: '0.5',
+          max: '2',
+          step: '0.1',
+          value: String(zoom),
+          'aria-label': 'Zoom level',
+          oninput: function (event) {
+            var level = Number(event.target.value);
+            if (isFinite(level)) post({ type: 'set_zoom', level: level });
+          }
+        }),
+        h('p', { class: 'panel-hint', text: 'Current zoom: ' + zoomPct + '%' }),
+        h('div', { class: 'ai-row' },
+          h('button', {
+            type: 'button',
+            class: 'btn' + (s.reader_mode ? ' primary' : ''),
+            onclick: function () { post({ type: 'toggle_reader_mode' }); }
+          }, icon('reader', 14), h('span', { text: s.reader_mode ? 'Reader Mode on' : 'Reader Mode' }))
+        )
+      ),
+      h('div', { class: 'panel-card' },
         h('div', { class: 'panel-card-title' }, icon('palette', 15), h('span', { text: 'Keyboard shortcuts' })),
         h('div', { class: 'shortcut-list' },
           h('div', { class: 'shortcut-row' }, h('span', { text: 'Command palette' }), h('kbd', { text: 'Ctrl K' })),
           h('div', { class: 'shortcut-row' }, h('span', { text: 'Focus omnibox' }), h('kbd', { text: 'Ctrl L' })),
           h('div', { class: 'shortcut-row' }, h('span', { text: 'New tab' }), h('kbd', { text: 'Ctrl T' })),
-          h('div', { class: 'shortcut-row' }, h('span', { text: 'Reopen closed tab' }), h('kbd', { text: 'Ctrl Shift T' }))
+          h('div', { class: 'shortcut-row' }, h('span', { text: 'Reopen closed tab' }), h('kbd', { text: 'Ctrl Shift T' })),
+          h('div', { class: 'shortcut-row' }, h('span', { text: 'Find in page' }), h('kbd', { text: 'Ctrl F' })),
+          h('div', { class: 'shortcut-row' }, h('span', { text: 'Zoom in / out / reset' }), h('kbd', { text: 'Ctrl +/-/0' })),
+          h('div', { class: 'shortcut-row' }, h('span', { text: 'Bookmarks bar' }), h('kbd', { text: 'Ctrl Shift B' })),
+          h('div', { class: 'shortcut-row' }, h('span', { text: 'DevTools' }), h('kbd', { text: 'F12' }))
         )
       )
     ];
   }
+
+  function syncLayoutMetrics() {
+    var s = state || {};
+    var shellRect = ui.shell.getBoundingClientRect();
+    var viewportRect = ui.viewport.getBoundingClientRect();
+    var toolbarRect = ui.toolbar.getBoundingClientRect();
+    var bookmarksVisible = Boolean(s.show_bookmarks_bar !== false) && !ui.bookmarksBar.hidden;
+    var bookmarksRect = ui.bookmarksBar.getBoundingClientRect();
+    var bookmarksHeight = bookmarksVisible ? Math.round(bookmarksRect.height) : 0;
+    var vertical = ui.shell.dataset.layout === 'vertical';
+    var sidebarWidth = vertical ? Math.round(ui.sidebar.getBoundingClientRect().width) : 0;
+    var titlebarHeight = vertical ? 0 : Math.round(ui.titlebar.getBoundingClientRect().height);
+    var horizontalTabsHeight = vertical ? 0 : Math.round(ui.tabsHorizontal.getBoundingClientRect().height);
+    var toolbarHeight = Math.round(toolbarRect.height);
+    var measuredTop = titlebarHeight + horizontalTabsHeight + toolbarHeight + bookmarksHeight;
+    var topChromeHeight = Math.round(viewportRect.top - shellRect.top);
+    if (!(topChromeHeight > 0)) topChromeHeight = measuredTop;
+    var viewportLeft = Math.round(viewportRect.left - shellRect.left);
+    if (viewportLeft <= 0 && vertical) viewportLeft = sidebarWidth;
+    var metrics = {
+      layout: vertical ? 'vertical' : 'horizontal',
+      topChromeHeight: topChromeHeight,
+      sidebarWidth: sidebarWidth,
+      leftSidebarWidth: sidebarWidth,
+      toolbarHeight: toolbarHeight,
+      horizontalTabsHeight: horizontalTabsHeight,
+      bookmarksBarHeight: bookmarksHeight,
+      titlebarHeight: titlebarHeight,
+      viewportLeft: viewportLeft,
+      viewportTop: Math.round(viewportRect.top - shellRect.top),
+      viewportWidth: Math.round(viewportRect.width),
+      viewportHeight: Math.round(viewportRect.height),
+      zoomLevel: (typeof s.zoom_level === 'number' && isFinite(s.zoom_level)) ? s.zoom_level : 1,
+      bookmarksBarVisible: bookmarksVisible
+    };
+    var root = document.documentElement;
+    root.style.setProperty('--top-chrome-h', metrics.topChromeHeight + 'px');
+    root.style.setProperty('--sidebar-active-w', metrics.viewportLeft + 'px');
+    root.style.setProperty('--toolbar-h', metrics.toolbarHeight + 'px');
+    root.style.setProperty('--bookmarks-h', metrics.bookmarksBarHeight + 'px');
+    return metrics;
+  }
+
+  window.__rustomiumLayoutMetrics = function () {
+    return syncLayoutMetrics();
+  };
+
   function openPalette() {
     paletteOpen = true;
     paletteQuery = '';
@@ -1730,6 +2435,7 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     ui.paletteBackdrop.classList.add('open');
     ui.palette.setAttribute('aria-hidden', 'false');
     ui.paletteBackdrop.setAttribute('aria-hidden', 'false');
+    setChromeMenu(false);
     if (workspaceModalOpen) closeWorkspaceModal();
     renderPaletteList();
     window.setTimeout(function () {
@@ -1822,6 +2528,13 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
         run: function () { runPaletteCommand('open_extensions'); }
       },
       {
+        title: 'Open passwords',
+        subtitle: 'Saved site credentials',
+        meta: 'Panel',
+        icon: 'key',
+        run: function () { post({ type: 'open_panel', panel: 'passwords' }); }
+      },
+      {
         title: 'Open settings',
         subtitle: 'Profile, layout, and privacy controls',
         meta: 'Panel',
@@ -1836,11 +2549,88 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
         run: function () { runPaletteCommand('new_tab'); }
       },
       {
+        title: 'New Incognito tab',
+        subtitle: 'Open a private tab',
+        meta: 'Command',
+        icon: 'incognito',
+        run: function () { post({ type: 'new_tab', url: null, incognito: true }); }
+      },
+      {
         title: 'Reopen closed tab',
         subtitle: 'Restore the most recently closed tab',
         meta: 'Command',
         icon: 'history',
         run: function () { runPaletteCommand('reopen_closed_tab'); }
+      },
+      {
+        title: 'Find in Page',
+        subtitle: 'Search text on the active page',
+        meta: 'Ctrl F',
+        icon: 'search',
+        run: function () { openFindBar(); }
+      },
+      {
+        title: 'Clear find',
+        subtitle: 'Clear find-in-page highlights',
+        meta: 'Command',
+        icon: 'close',
+        run: function () { post({ type: 'clear_find' }); }
+      },
+      {
+        title: 'Zoom in',
+        subtitle: 'Increase page zoom',
+        meta: 'Ctrl +',
+        icon: 'plus',
+        run: function () { post({ type: 'zoom_in' }); }
+      },
+      {
+        title: 'Zoom out',
+        subtitle: 'Decrease page zoom',
+        meta: 'Ctrl -',
+        icon: 'minus',
+        run: function () { post({ type: 'zoom_out' }); }
+      },
+      {
+        title: 'Reset zoom',
+        subtitle: 'Return page zoom to 100%',
+        meta: 'Ctrl 0',
+        icon: 'zoom_reset',
+        run: function () { post({ type: 'zoom_reset' }); }
+      },
+      {
+        title: 'Toggle bookmarks bar',
+        subtitle: 'Show or hide the bookmarks bar',
+        meta: 'Command',
+        icon: 'bookmark',
+        run: function () { post({ type: 'toggle_bookmark_bar' }); }
+      },
+      {
+        title: 'Toggle Reader Mode',
+        subtitle: 'Simplify the active page for reading',
+        meta: 'Command',
+        icon: 'reader',
+        run: function () { post({ type: 'toggle_reader_mode' }); }
+      },
+      {
+        title: 'Print page',
+        subtitle: 'Open the print dialog',
+        meta: 'Ctrl P',
+        icon: 'print',
+        run: function () { post({ type: 'print_page' }); }
+      },
+      {
+        title: 'Save page',
+        subtitle: 'Save the active page to disk',
+        meta: 'Ctrl S',
+        icon: 'download',
+        run: function () { post({ type: 'save_page' }); }
+      },
+      {
+        title: 'Toggle DevTools',
+        subtitle: 'Inspect the active page',
+        meta: 'F12',
+        icon: 'code',
+        run: function () { post({ type: 'toggle_dev_tools' }); }
       }
     ];
     commands.forEach(function (item) { add('Commands', item); });
@@ -1941,9 +2731,79 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     post({ type: 'run_command_palette', command_id: commandId });
   }
 
+  function setChromeMenu(open) {
+    chromeMenuOpen = Boolean(open);
+    ui.chromeMenu.hidden = !chromeMenuOpen;
+    ui.btnMenu.setAttribute('aria-expanded', chromeMenuOpen ? 'true' : 'false');
+    ui.btnMenu.classList.toggle('active', chromeMenuOpen);
+  }
+
+  function toggleChromeMenu() {
+    setChromeMenu(!chromeMenuOpen);
+  }
+
+  function handleMenuAction(action) {
+    if (action === 'new_tab') {
+      post({ type: 'new_tab', url: null, incognito: false });
+    } else if (action === 'new_incognito') {
+      post({ type: 'new_tab', url: null, incognito: true });
+    } else if (action === 'zoom_in') {
+      post({ type: 'zoom_in' });
+    } else if (action === 'zoom_out') {
+      post({ type: 'zoom_out' });
+    } else if (action === 'zoom_reset') {
+      post({ type: 'zoom_reset' });
+    } else if (action === 'open_find') {
+      openFindBar();
+    } else if (action === 'print_page') {
+      post({ type: 'print_page' });
+    } else if (action === 'save_page') {
+      post({ type: 'save_page' });
+    } else if (action === 'toggle_dev_tools') {
+      post({ type: 'toggle_dev_tools' });
+    } else if (action === 'toggle_bookmarks_bar') {
+      post({ type: 'toggle_bookmark_bar' });
+    } else if (action === 'toggle_tab_layout') {
+      post({ type: 'toggle_tab_layout' });
+    }
+  }
+
+  function openFindBar() {
+    findOpen = true;
+    findDismissed = false;
+    ui.findBar.hidden = false;
+    setChromeMenu(false);
+    if (state && state.find_query) ui.findInput.value = state.find_query;
+    window.setTimeout(function () {
+      ui.findInput.focus();
+      ui.findInput.select();
+    }, 0);
+  }
+
+  function closeFindBar() {
+    findOpen = false;
+    findDismissed = true;
+    ui.findBar.hidden = true;
+    ui.findCount.textContent = '';
+    ui.findInput.value = '';
+    window.clearTimeout(findTimer);
+    post({ type: 'clear_find' });
+  }
+
+  function postFind(query, forward) {
+    var trimmed = String(query || '').trim();
+    if (!trimmed) {
+      ui.findInput.focus();
+      return;
+    }
+    post({ type: 'find_in_page', query: trimmed, forward: Boolean(forward) });
+    ui.findCount.textContent = 'Searching';
+  }
+
   function openWorkspaceModal() {
     workspaceModalOpen = true;
     if (paletteOpen) closePalette();
+    setChromeMenu(false);
     ui.workspaceModal.classList.add('open');
     ui.workspaceBackdrop.classList.add('open');
     ui.workspaceModal.setAttribute('aria-hidden', 'false');
@@ -1962,10 +2822,17 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     ui.workspaceBackdrop.setAttribute('aria-hidden', 'true');
   }
 
+  function hasBookmarkablePage() {
+    return Boolean(state && state.active_url && !isNewTabUrl(state.active_url));
+  }
+
   function bindEvents() {
     ui.btnBack.addEventListener('click', function () { post({ type: 'go_back' }); });
     ui.btnForward.addEventListener('click', function () { post({ type: 'go_forward' }); });
     ui.btnReload.addEventListener('click', function () { post({ type: 'reload' }); });
+    ui.btnHome.addEventListener('click', function () {
+      post({ type: 'navigate', input: 'rustomium://newtab' });
+    });
 
     ui.omniboxInput.addEventListener('focus', function () {
       omniFocused = true;
@@ -1981,7 +2848,10 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
       omniSelected = -1;
       window.setTimeout(function () {
         renderSuggestions();
-        if (!omniFocused && state) ui.omniboxInput.value = state.active_url || '';
+        if (!omniFocused && state) {
+          var hasPage = Boolean(state.active_url) && !isNewTabUrl(state.active_url);
+          ui.omniboxInput.value = hasPage ? (state.active_url || '') : '';
+        }
       }, 0);
     });
     ui.omniboxInput.addEventListener('input', function () {
@@ -2035,12 +2905,20 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     });
 
     ui.btnBookmark.addEventListener('click', function () {
-      if (!state || !state.active_url) return;
+      if (!hasBookmarkablePage()) return;
       post({
         type: 'toggle_bookmark',
         url: state.active_url,
         title: state.active_title || hostOf(state.active_url)
       });
+    });
+    ui.zoomBadge.addEventListener('click', function (event) {
+      event.stopPropagation();
+      toggleChromeMenu();
+    });
+    ui.btnReader.addEventListener('click', function () {
+      if (!state || !hasBookmarkablePage()) return;
+      post({ type: 'toggle_reader_mode' });
     });
     ui.shieldBadge.addEventListener('click', function () {
       post({ type: 'toggle_shield' });
@@ -2048,8 +2926,11 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
     ui.ramBadge.addEventListener('click', function () {
       togglePanel('settings');
     });
+    ui.profilePill.addEventListener('click', function () {
+      togglePanel('settings');
+    });
 
-    var panelButtons = document.querySelectorAll('.panel-btn');
+    var panelButtons = document.querySelectorAll('[data-panel]');
     for (var i = 0; i < panelButtons.length; i += 1) {
       (function (button) {
         button.addEventListener('click', function () {
@@ -2064,7 +2945,60 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
       post({ type: 'open_panel', panel: 'none' });
     });
 
-    ui.btnPalette.addEventListener('click', togglePalette);
+    ui.btnMenu.addEventListener('click', function (event) {
+      event.stopPropagation();
+      toggleChromeMenu();
+    });
+    ui.chromeMenu.addEventListener('click', function (event) {
+      var actionTarget = closestWithAttr(event.target, 'data-action');
+      if (actionTarget) {
+        handleMenuAction(actionTarget.getAttribute('data-action'));
+        setChromeMenu(false);
+        return;
+      }
+      var panelTarget = closestWithAttr(event.target, 'data-panel');
+      if (panelTarget) setChromeMenu(false);
+    });
+    document.addEventListener('click', function (event) {
+      if (!chromeMenuOpen) return;
+      if (ui.chromeMenu.contains(event.target) || ui.btnMenu.contains(event.target)) return;
+      setChromeMenu(false);
+    });
+
+    ui.findInput.addEventListener('input', function () {
+      var query = ui.findInput.value;
+      window.clearTimeout(findTimer);
+      findTimer = window.setTimeout(function () {
+        var trimmed = query.trim();
+        if (!trimmed) {
+          post({ type: 'clear_find' });
+          ui.findCount.textContent = '';
+          return;
+        }
+        post({ type: 'find_in_page', query: trimmed, forward: true });
+        ui.findCount.textContent = 'Searching';
+      }, 120);
+    });
+    ui.findInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeFindBar();
+        return;
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        postFind(ui.findInput.value, !event.shiftKey);
+      }
+    });
+    ui.findPrev.addEventListener('click', function () {
+      postFind(ui.findInput.value, false);
+    });
+    ui.findNext.addEventListener('click', function () {
+      postFind(ui.findInput.value, true);
+    });
+    ui.findClose.addEventListener('click', closeFindBar);
+
+    if (ui.btnPalette) ui.btnPalette.addEventListener('click', togglePalette);
     ui.verticalPalette.addEventListener('click', togglePalette);
     ui.verticalNewTab.addEventListener('click', function () {
       post({ type: 'new_tab', url: null, incognito: Boolean(state && state.incognito) });
@@ -2108,9 +3042,9 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
         ui.wsName.focus();
         return;
       }
-      var icon = ui.wsIcon.value.trim() || '\u2726';
+      var iconValue = ui.wsIcon.value.trim() || '\u2726';
       var color = ui.wsColor.value || '#7c9cff';
-      post({ type: 'create_workspace', name: name, icon: icon, color: color });
+      post({ type: 'create_workspace', name: name, icon: iconValue, color: color });
       ui.workspaceForm.reset();
       closeWorkspaceModal();
     });
@@ -2130,6 +3064,14 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
         }
         if (workspaceModalOpen) {
           closeWorkspaceModal();
+          return;
+        }
+        if (chromeMenuOpen) {
+          setChromeMenu(false);
+          return;
+        }
+        if (findOpen) {
+          closeFindBar();
           return;
         }
         if (suggestionsVisible) {
@@ -2157,7 +3099,62 @@ window.__RUSTOMIUM_INITIAL_STATE__ = __RUSTOMIUM_INITIAL_STATE_JSON__;
       if (modifier && event.shiftKey && key === 't') {
         event.preventDefault();
         post({ type: 'reopen_closed_tab' });
+        return;
       }
+      if (modifier && !event.shiftKey && key === 'f') {
+        event.preventDefault();
+        openFindBar();
+        return;
+      }
+      if (modifier && !event.shiftKey && (key === '=' || key === '+')) {
+        event.preventDefault();
+        post({ type: 'zoom_in' });
+        return;
+      }
+      if (modifier && !event.shiftKey && key === '-') {
+        event.preventDefault();
+        post({ type: 'zoom_out' });
+        return;
+      }
+      if (modifier && !event.shiftKey && key === '0') {
+        event.preventDefault();
+        post({ type: 'zoom_reset' });
+        return;
+      }
+      if (modifier && event.shiftKey && key === 'b') {
+        event.preventDefault();
+        post({ type: 'toggle_bookmark_bar' });
+        return;
+      }
+      if (modifier && !event.shiftKey && key === 'd') {
+        if (hasBookmarkablePage()) {
+          event.preventDefault();
+          post({
+            type: 'toggle_bookmark',
+            url: state.active_url,
+            title: state.active_title || hostOf(state.active_url)
+          });
+        }
+        return;
+      }
+      if (modifier && !event.shiftKey && key === 'p') {
+        event.preventDefault();
+        post({ type: 'print_page' });
+        return;
+      }
+      if (modifier && !event.shiftKey && key === 's') {
+        event.preventDefault();
+        post({ type: 'save_page' });
+        return;
+      }
+      if (key === 'f12' || (modifier && event.shiftKey && key === 'i')) {
+        event.preventDefault();
+        post({ type: 'toggle_dev_tools' });
+      }
+    });
+
+    window.addEventListener('resize', function () {
+      if (state) syncLayoutMetrics();
     });
   }
 
