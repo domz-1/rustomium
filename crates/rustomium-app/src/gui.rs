@@ -31,7 +31,7 @@ use wry::{
 use crate::controller::{AppController, host_from_url};
 
 /// How often the GUI checks for idle tabs eligible for RAM hibernation.
-const IDLE_CHECK_INTERVAL: Duration = Duration::from_secs(15);
+const IDLE_CHECK_INTERVAL: Duration = Duration::from_secs(10);
 
 /// Height of the horizontal title bar.
 const TITLEBAR_HEIGHT: f64 = 0.0;
@@ -999,6 +999,10 @@ impl GuiState {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "wires all wry WebView lifecycle, IPC, navigation, and low-memory callbacks in one place"
+    )]
     fn create_content_view(
         self: &Rc<Self>,
         tab_id: TabId,
@@ -1083,6 +1087,7 @@ impl GuiState {
             });
 
         let webview = self.surface.build(builder, &self.window)?;
+        tune_content_webview(&webview);
         self.surface
             .set_webview_bounds(
                 &webview,
@@ -1292,6 +1297,7 @@ impl GuiState {
 /// Returns an error when the window, shell webview, or GTK host container
 /// cannot be created.
 pub fn run(controller: AppController) -> anyhow::Result<()> {
+    configure_low_memory_pressure();
     let event_loop = EventLoop::new();
     let window = Rc::new(create_window(&event_loop)?);
     let surface = WebViewSurface::new(&window)?;
@@ -1337,6 +1343,7 @@ pub fn run(controller: AppController) -> anyhow::Result<()> {
             .with_navigation_handler(|_url: String| true);
         state.surface.build(shell_builder, &state.window)?
     };
+    tune_shell_webview(&shell_webview);
     *state.shell.borrow_mut() = Some(shell_webview);
     state.sync();
 
@@ -1519,5 +1526,66 @@ fn external_url(raw: &str) -> Option<String> {
         Some(raw.to_owned())
     } else {
         None
+    }
+}
+
+/// Applies aggressive `WebKitGTK` memory pressure thresholds so `WebKit` compacts
+/// JS heaps and evicts decoded image caches proactively instead of hoarding RAM.
+fn configure_low_memory_pressure() {
+    #[cfg(target_os = "linux")]
+    {
+        let mut settings = webkit2gtk::MemoryPressureSettings::new();
+        settings.set_memory_limit(128);
+        settings.set_conservative_threshold(0.65);
+        settings.set_strict_threshold(0.85);
+        settings.set_poll_interval(5.0);
+        settings.set_kill_threshold(0.0);
+        webkit2gtk::WebsiteDataManager::set_memory_pressure_settings(&mut settings);
+    }
+}
+
+/// Disables heavyweight media/3D/page-cache features on the Chrome shell `WebView`
+/// and switches the shared `WebKit` context to `DocumentViewer` cache mode.
+fn tune_shell_webview(webview: &WebView) {
+    #[cfg(target_os = "linux")]
+    {
+        use webkit2gtk::{CacheModel, SettingsExt, WebContextExt, WebViewExt};
+        use wry::WebViewExtUnix;
+
+        let wk = webview.webview();
+        if let Some(ctx) = wk.context() {
+            ctx.set_cache_model(CacheModel::DocumentViewer);
+        }
+        if let Some(settings) = wk.settings() {
+            settings.set_enable_page_cache(false);
+            settings.set_enable_webgl(false);
+            settings.set_enable_webaudio(false);
+            settings.set_enable_mediasource(false);
+            settings.set_enable_offline_web_application_cache(false);
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = webview;
+    }
+}
+
+/// Disables multi-page back/forward DOM caching on content tabs so navigating
+/// frees the previous page's memory immediately.
+fn tune_content_webview(webview: &WebView) {
+    #[cfg(target_os = "linux")]
+    {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        use wry::WebViewExtUnix;
+
+        let wk = webview.webview();
+        if let Some(settings) = wk.settings() {
+            settings.set_enable_page_cache(false);
+            settings.set_enable_offline_web_application_cache(false);
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = webview;
     }
 }

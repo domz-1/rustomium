@@ -90,7 +90,7 @@ impl Default for BrowserSettings {
             theme: ThemeMode::default(),
             shield_enabled: true,
             https_only: true,
-            auto_suspend_minutes: 15,
+            auto_suspend_minutes: 2,
             ai: AiProviderConfig::default(),
         }
     }
@@ -110,7 +110,7 @@ mod tests {
         assert_eq!(settings.theme, ThemeMode::System);
         assert!(settings.shield_enabled);
         assert!(settings.https_only);
-        assert_eq!(settings.auto_suspend_minutes, 15);
+        assert_eq!(settings.auto_suspend_minutes, 2);
         assert_eq!(
             settings.ai,
             AiProviderConfig::Ollama {
