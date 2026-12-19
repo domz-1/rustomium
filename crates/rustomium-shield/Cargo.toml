@@ -10,3 +10,6 @@ description = "High-speed Rust ad/tracker blocker and HTTPS upgrader."
 workspace = true
 
 [dependencies]
+serde.workspace = true
+thiserror.workspace = true
+url.workspace = true
