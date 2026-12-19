@@ -1,0 +1,12 @@
+[package]
+name = "rustium-browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Rustium desktop browser GUI and headless CLI."
+
+[lints]
+workspace = true
+
+[dependencies]

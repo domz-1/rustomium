@@ -1,0 +1,12 @@
+[package]
+name = "rustium-layout"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Layout tree and box geometry engine for Rustium."
+
+[lints]
+workspace = true
+
+[dependencies]

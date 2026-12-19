@@ -1,0 +1,12 @@
+[package]
+name = "rustium-paint"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Display list builder and software rasterizer for Rustium."
+
+[lints]
+workspace = true
+
+[dependencies]
