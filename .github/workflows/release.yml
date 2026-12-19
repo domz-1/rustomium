@@ -169,6 +169,7 @@ jobs:
           Categories=Network;WebBrowser;
           MimeType=text/html;text/http;x-scheme-handler/http;x-scheme-handler/https;
           StartupNotify=true
+          StartupWMClass=rustomium
           EOF
 
           INSTALLED_SIZE="$(du -sk "$PKG/usr" | cut -f1)"
